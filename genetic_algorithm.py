@@ -17,7 +17,7 @@ Permutation-safe operators keep every individual a valid key:
 import random
 from collections.abc import Sequence
 
-from deap import base, creator, tools
+from deap import algorithms, base, creator, tools
 
 from corpus import ALPHABET, normalize
 from ngram import NgramModel
@@ -29,6 +29,7 @@ __all__ = [
     "decryption_key_from_encryption_key",
     "random_key",
     "build_toolbox",
+    "crack",
 ]
 
 KEY_LENGTH = len(ALPHABET)
@@ -98,3 +99,22 @@ def build_toolbox(
     toolbox.register("mutate", tools.mutShuffleIndexes, indpb=swap_probability)
     toolbox.register("select", tools.selTournament, tournsize=tournament_size)
     return toolbox
+
+
+def crack(
+    ciphertext: str, model: NgramModel, population_size: int = 300, generations: int = 150, tries: int = 6
+) -> list[int]:
+    """Evolve a decryption key for ``ciphertext`` and return the best one found."""
+    toolbox = build_toolbox(ciphertext, model)
+    best = tools.HallOfFame(1)
+    # (mu + lambda) keeps good keys between generations; plain eaSimple often got
+    # stuck around 30% accuracy on 500-letter texts. One run still ends in a local
+    # optimum about 1 time in 3 and more generations don't help, so we take the
+    # best of several shorter tries (6 x 150 solved 40/40 test texts, 3 x 300 38/40).
+    for _ in range(tries):
+        population = toolbox.population(n=population_size)
+        algorithms.eaMuPlusLambda(
+            population, toolbox, mu=population_size, lambda_=population_size,
+            cxpb=0.2, mutpb=0.8, ngen=generations, halloffame=best, verbose=False,
+        )
+    return best[0]
