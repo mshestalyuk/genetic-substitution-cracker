@@ -6,6 +6,7 @@ try:
     from genetic_algorithm import (
         KEY_LENGTH,
         build_toolbox,
+        crack,
         decrypt,
         decryption_key_from_encryption_key,
         random_key,
@@ -16,6 +17,7 @@ except ModuleNotFoundError as error:
     else:
         raise
 
+from corpus import normalize
 from ngram import NgramModel
 from tests.sample_text import SAMPLE_TEXT
 
@@ -102,6 +104,19 @@ class ToolboxTests(unittest.TestCase):
             build_toolbox(self.ciphertext, self.model, crossover="nope")
         with self.assertRaises(ValueError):
             build_toolbox("ab", self.model)
+
+
+@unittest.skipIf(build_toolbox is None, "install requirements.txt to run DEAP tests")
+class CrackTests(unittest.TestCase):
+    def test_recovers_plaintext(self):
+        model = NgramModel.from_text(SAMPLE_TEXT, n=3)
+        plaintext = normalize(SAMPLE_TEXT)[:400]
+        random.seed(0)
+        ciphertext = _encrypt(plaintext, "".join(random.sample(ascii_lowercase, 26)))
+
+        key = crack(ciphertext, model, population_size=200, generations=200, tries=1)
+
+        self.assertEqual(decrypt(ciphertext, key), plaintext)
 
 
 if __name__ == "__main__":
