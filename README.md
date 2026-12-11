@@ -60,7 +60,9 @@ python main.py benchmark data/pl_quadgrams.json data/corpus/test --runs 20 --len
 
 `benchmark` encrypts random 500-letter excerpts of the test texts with random
 keys, cracks them and writes letter accuracy per run to `data/benchmark.csv`.
-`--seed` (default 0) makes the whole run repeatable.
+`--seed` (default 0) makes the whole run repeatable. Add `-v` to see the
+best text of every GA try and the found key next to the true one, or `-vv`
+to also see every 10th generation of each try.
 
 ## Docker
 
