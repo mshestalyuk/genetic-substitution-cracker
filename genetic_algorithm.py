@@ -102,19 +102,43 @@ def build_toolbox(
 
 
 def crack(
-    ciphertext: str, model: NgramModel, population_size: int = 300, generations: int = 150, tries: int = 6
+    ciphertext: str,
+    model: NgramModel,
+    population_size: int = 300,
+    generations: int = 150,
+    tries: int = 6,
+    verbose: int = 0,
 ) -> list[int]:
-    """Evolve a decryption key for ``ciphertext`` and return the best one found."""
+    """Evolve a decryption key for ``ciphertext`` and return the best one found.
+
+    ``verbose=1`` prints the best text of every try, ``verbose=2`` also every
+    10th generation inside each try.
+    """
     toolbox = build_toolbox(ciphertext, model)
     best = tools.HallOfFame(1)
     # (mu + lambda) keeps good keys between generations; plain eaSimple often got
     # stuck around 30% accuracy on 500-letter texts. One run still ends in a local
     # optimum about 1 time in 3 and more generations don't help, so we take the
     # best of several shorter tries (6 x 150 solved 40/40 test texts, 3 x 300 38/40).
-    for _ in range(tries):
+    stats = None
+    if verbose >= 2:
+        stats = tools.Statistics()
+        stats.register("best", lambda keys: max(keys, key=lambda k: k.fitness.values))
+
+    for attempt in range(1, tries + 1):
         population = toolbox.population(n=population_size)
-        algorithms.eaMuPlusLambda(
+        try_best = tools.HallOfFame(1)
+        _, log = algorithms.eaMuPlusLambda(
             population, toolbox, mu=population_size, lambda_=population_size,
-            cxpb=0.2, mutpb=0.8, ngen=generations, halloffame=best, verbose=False,
+            cxpb=0.2, mutpb=0.8, ngen=generations, stats=stats, halloffame=try_best, verbose=False,
         )
+        best.update(try_best)
+        if verbose >= 2:
+            print(f"  try {attempt}")
+            for generation, key in zip(log.select("gen"), log.select("best")):
+                if generation % 10 == 0:
+                    print(f"    gen {generation:3}: fitness {key.fitness.values[0]:8.1f}  {decrypt(ciphertext, key)[:60]}")
+        if verbose:
+            key = try_best[0]
+            print(f"  try {attempt}: fitness {key.fitness.values[0]:8.1f}  {decrypt(ciphertext, key)[:60]}")
     return best[0]
