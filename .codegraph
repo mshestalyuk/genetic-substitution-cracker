@@ -1,0 +1,300 @@
+{
+  "schema": "codegraph/1",
+  "generated": "2026-12-19",
+  "repository": "genetic-substitution-cracker",
+  "commit": "33e3d76",
+  "branch": "feat/benchmarks",
+  "purpose": "Navigation and planning map for the genetic substitution-cipher cracker. Companion to DESCRIPTION.md, which holds the theory; this file holds the structure, the contracts between modules, and the invariants that must survive any change.",
+
+  "meta": {
+    "language": "python",
+    "python_version": "3.12+ (Dockerfile pins 3.12-slim; developed on 3.14)",
+    "external_dependencies": ["deap>=1.4,<2"],
+    "stdlib_only_modules": ["cipher.py", "corpus.py"],
+    "test_runner": "python -m unittest discover",
+    "test_count": 29,
+    "entry_points": [
+      {"command": "python main.py encrypt \"<text>\"", "symbol": "main.py:main", "mode": "cli"},
+      {"command": "python main.py crack <model.json> <ciphertext>", "symbol": "main.py:main", "mode": "cli"},
+      {"command": "python main.py benchmark <model.json> <test paths...>", "symbol": "main.py:main", "mode": "cli"},
+      {"command": "python corpus.py fetch|stats", "symbol": "corpus.py:_main", "mode": "cli"},
+      {"command": "python ngram.py build|score", "symbol": "ngram.py:_main", "mode": "cli"},
+      {"command": "python -m unittest discover", "symbol": "tests/", "mode": "test"},
+      {"command": "docker run --rm gsc", "symbol": "Dockerfile", "mode": "container"}
+    ],
+    "generated_artifacts": [
+      {"path": "data/corpus/train/*.txt", "producer": "corpus.py:download", "consumer": "ngram.py:NgramModel.from_text", "tracked": false},
+      {"path": "data/corpus/test/*.txt", "producer": "corpus.py:download", "consumer": "main.py:benchmark", "tracked": false},
+      {"path": "data/pl_quadgrams.json", "producer": "ngram.py:NgramModel.save", "consumer": "ngram.py:NgramModel.load", "tracked": false},
+      {"path": "data/benchmark.csv", "producer": "main.py:benchmark", "consumer": "report", "tracked": false}
+    ]
+  },
+
+  "layers": [
+    {"id": "L0-alphabet", "files": ["corpus.py"], "role": "Defines ALPHABET (a-z) and normalisation; the single source of truth for symbols.", "depends_on": []},
+    {"id": "L1-cipher", "files": ["cipher.py"], "role": "Encryption/decryption primitives. Imports nothing local; safe to test in isolation.", "depends_on": []},
+    {"id": "L2-model", "files": ["ngram.py"], "role": "N-gram language model used as the fitness oracle.", "depends_on": ["L0-alphabet"]},
+    {"id": "L3-search", "files": ["genetic_algorithm.py"], "role": "Key encoding, DEAP operators, crack(). The only module that needs deap.", "depends_on": ["L0-alphabet", "L2-model"]},
+    {"id": "L4-cli", "files": ["main.py"], "role": "Argument parsing, experiment loop, accuracy metric, CSV output.", "depends_on": ["L1-cipher", "L2-model", "L3-search"]},
+    {"id": "L5-tests", "files": ["tests/"], "role": "Unit tests; deap tests self-skip when the dependency is absent.", "depends_on": ["L0-alphabet", "L1-cipher", "L2-model", "L3-search"]}
+  ],
+
+  "imports": [
+    {"from": "ngram.py", "to": "corpus.py", "symbols": ["DEFAULT_CORPUS_DIR", "load_corpus", "normalize"], "line": 20},
+    {"from": "genetic_algorithm.py", "to": "corpus.py", "symbols": ["ALPHABET", "normalize"], "line": 22},
+    {"from": "genetic_algorithm.py", "to": "ngram.py", "symbols": ["NgramModel"], "line": 23},
+    {"from": "genetic_algorithm.py", "to": "deap", "symbols": ["algorithms", "base", "creator", "tools"], "line": 20},
+    {"from": "main.py", "to": "cipher.py", "symbols": ["SubstitutionCipher"], "line": 14},
+    {"from": "main.py", "to": "corpus.py", "symbols": ["ALPHABET", "load_corpus", "normalize"], "line": 15},
+    {"from": "main.py", "to": "genetic_algorithm.py", "symbols": ["crack", "decrypt", "key_to_string"], "line": 16},
+    {"from": "main.py", "to": "ngram.py", "symbols": ["NgramModel"], "line": 17},
+    {"from": "tests/test_genetic_algorithm.py", "to": "genetic_algorithm.py", "symbols": ["KEY_LENGTH", "build_toolbox", "crack", "decrypt", "decryption_key_from_encryption_key", "random_key"], "line": 5, "note": "guarded import; on ModuleNotFoundError for deap the DEAP test classes are skipped"},
+    {"from": "tests/test_genetic_algorithm.py", "to": "tests/sample_text.py", "symbols": ["SAMPLE_TEXT"], "line": 22},
+    {"from": "tests/test_ngram.py", "to": "tests/sample_text.py", "symbols": ["SAMPLE_TEXT"], "line": 8}
+  ],
+
+  "nodes": [
+    {
+      "file": "corpus.py",
+      "lines": 148,
+      "symbols": [
+        {"name": "ALPHABET", "kind": "constant", "line": 36, "value": "string.ascii_lowercase", "role": "The 26-symbol alphabet shared by cipher, model and GA."},
+        {"name": "DEFAULT_CORPUS_DIR", "kind": "constant", "line": 37, "value": "Path('data/corpus')"},
+        {"name": "WOLNE_LEKTURY_TXT", "kind": "constant", "line": 38, "value": "https://wolnelektury.pl/media/book/txt/{slug}.txt"},
+        {"name": "_UNDECOMPOSABLE", "kind": "constant", "line": 41, "role": "Letters NFKD does not split: ł ß æ ø œ đ."},
+        {"name": "_NOT_LETTER", "kind": "regex", "line": 45, "role": "[^a-z]+ — the only place non-letters are removed."},
+        {"name": "_GUTENBERG_START", "kind": "regex", "line": 46},
+        {"name": "_GUTENBERG_END", "kind": "regex", "line": 47},
+        {"name": "_WOLNE_LEKTURY_FOOTER", "kind": "regex", "line": 48},
+        {"name": "fold_diacritics", "kind": "function", "line": "51-54", "in": "str", "out": "str", "role": "NFKD + drop combining marks, after the explicit table."},
+        {"name": "normalize", "kind": "function", "line": "57-66", "in": "str, keep_spaces: bool = False", "out": "str", "role": "lowercase -> fold -> strip to a-z (or single spaces)."},
+        {"name": "strip_boilerplate", "kind": "function", "line": "69-84", "in": "str", "out": "str", "role": "Remove Gutenberg/Wolne Lektury licence blocks."},
+        {"name": "_iter_text_files", "kind": "function", "line": "87-94", "role": "Yield sorted *.txt from dirs or accept explicit files; raise FileNotFoundError otherwise."},
+        {"name": "load_corpus", "kind": "function", "line": "97-103", "in": "Iterable[str|Path]", "out": "str", "role": "Concatenate normalised, de-boilerplated texts into one letter stream."},
+        {"name": "resolve_source", "kind": "function", "line": "106-110", "role": "Slug -> Wolne Lektury URL; pass http(s) URLs through."},
+        {"name": "download", "kind": "function", "line": "113-124", "role": "Fetch one book into dest_dir as UTF-8; only network-touching function in the repo."},
+        {"name": "_main", "kind": "cli", "line": "127-144", "role": "fetch | stats subcommands."}
+      ]
+    },
+    {
+      "file": "cipher.py",
+      "lines": 71,
+      "symbols": [
+        {"name": "_CipherStrategy", "kind": "abc", "line": "9-16", "role": "cipher/decipher interface."},
+        {"name": "_substitute", "kind": "function", "line": "19-21", "role": "str.maketrans over lower+upper, so case is preserved."},
+        {"name": "_CaesarStrategy", "kind": "class", "line": "24-34", "role": "Random rotation chosen in __init__ from global random."},
+        {"name": "_MonoalphabeticStrategy", "kind": "class", "line": "37-47", "role": "Random permutation of a-z chosen in __init__; the cipher the attack targets."},
+        {"name": "_STRATEGIES", "kind": "registry", "line": 50, "value": "{'caesar': ..., 'monoalphabetic': ...}"},
+        {"name": "SubstitutionCipher", "kind": "class", "line": "56-71", "role": "Facade; raises ValueError on unknown algorithm name."}
+      ]
+    },
+    {
+      "file": "ngram.py",
+      "lines": 99,
+      "symbols": [
+        {"name": "NgramModel", "kind": "class", "line": "25-72", "role": "The fitness oracle.", "children": [
+          {"name": "__init__", "kind": "method", "line": "26-39", "role": "Validate n and gram lengths; build _log_probs and floor."},
+          {"name": "from_text", "kind": "classmethod", "line": "42-46", "role": "Count overlapping windows of normalized text."},
+          {"name": "log_prob", "kind": "method", "line": "48-49", "role": "Lookup with floor fallback."},
+          {"name": "score", "kind": "method", "line": "51-58", "role": "HOT PATH: sum of n-gram log10 probs; assumes input already normalized."},
+          {"name": "score_per_ngram", "kind": "method", "line": "60-63", "role": "Length-independent score, for display and tests only."},
+          {"name": "save", "kind": "method", "line": "65-67", "role": "JSON {n, counts}."},
+          {"name": "load", "kind": "classmethod", "line": "70-72"}
+        ]},
+        {"name": "_main", "kind": "cli", "line": "75-95", "role": "build | score subcommands."}
+      ],
+      "state": [
+        {"name": "n", "type": "int", "role": "gram order"},
+        {"name": "counts", "type": "dict[str,int]", "role": "observed n-gram -> count"},
+        {"name": "_log_probs", "type": "dict[str,float]", "role": "precomputed log10(count/total)"},
+        {"name": "floor", "type": "float", "role": "log10(0.01/total) for unseen n-grams"}
+      ]
+    },
+    {
+      "file": "genetic_algorithm.py",
+      "lines": 144,
+      "symbols": [
+        {"name": "KEY_LENGTH", "kind": "constant", "line": 35, "value": "len(ALPHABET) = 26"},
+        {"name": "creator.KeyFitness", "kind": "deap-creator", "line": 37, "role": "weights=(1.0,) => maximise; guarded by hasattr for idempotent import."},
+        {"name": "creator.KeyIndividual", "kind": "deap-creator", "line": 39, "role": "list subclass carrying KeyFitness."},
+        {"name": "_CROSSOVERS", "kind": "registry", "line": 42, "value": "{'ordered': tools.cxOrdered, 'pmx': tools.cxPartialyMatched}"},
+        {"name": "key_to_string", "kind": "function", "line": "45-47", "role": "int permutation -> 26-letter plaintext string."},
+        {"name": "decrypt", "kind": "function", "line": "50-54", "role": "Length-preserving translate; the phenotype mapping."},
+        {"name": "decryption_key_from_encryption_key", "kind": "function", "line": "57-61", "role": "Invert a cipher.py key; validates the permutation."},
+        {"name": "random_key", "kind": "function", "line": "64-65", "role": "Uniform random permutation; accepts an injectable rng."},
+        {"name": "build_toolbox", "kind": "function", "line": "68-101", "role": "Register indices/individual/population/evaluate/mate/mutate/select for one ciphertext.", "note": "The only place operators and their parameters are wired."},
+        {"name": "crack", "kind": "function", "line": "104-144", "role": "Run tries x eaMuPlusLambda, keep the global best via HallOfFame.", "note": "cxpb/mutpb are literals here (0.2/0.8), not parameters."}
+      ]
+    },
+    {
+      "file": "main.py",
+      "lines": 103,
+      "symbols": [
+        {"name": "letter_accuracy", "kind": "function", "line": "20-21", "role": "The success metric: positional agreement."},
+        {"name": "show_result", "kind": "function", "line": "24-35", "role": "Diagnostic table: derived true key vs found key, fitness comparison, first 60 chars."},
+        {"name": "benchmark", "kind": "function", "line": "38-63", "role": "Random excerpt -> encrypt -> crack -> score; writes CSV and prints summary."},
+        {"name": "main", "kind": "function", "line": "66-99", "role": "argparse dispatch; seeds global random for benchmark only."}
+      ]
+    },
+    {
+      "file": "tests/",
+      "symbols": [
+        {"name": "SAMPLE_TEXT", "path": "tests/sample_text.py", "kind": "fixture", "line": 3, "role": "~615-word original text repeated 3x; lets DEAP tests run with no download."},
+        {"name": "SubstitutionCipherTests", "path": "tests/test_cipher.py", "kind": "test-class", "line": "6-33", "tests": ["round trip both algorithms", "case preserved", "unknown algorithm rejected", "independent instances"]},
+        {"name": "NormalizeTests", "path": "tests/test_corpus.py", "kind": "test-class", "line": "8-16"},
+        {"name": "BoilerplateTests", "path": "tests/test_corpus.py", "kind": "test-class", "line": "19-32"},
+        {"name": "LoadCorpusTests", "path": "tests/test_corpus.py", "kind": "test-class", "line": "35-53"},
+        {"name": "NgramModelTests", "path": "tests/test_ngram.py", "kind": "test-class", "line": "11-48", "tests": ["overlapping counts", "probabilities sum to 1", "floor below all observed", "language beats gibberish", "save/load round trip", "input validation"]},
+        {"name": "KeyRepresentationTests", "path": "tests/test_genetic_algorithm.py", "kind": "test-class", "line": "40-58"},
+        {"name": "ToolboxTests", "path": "tests/test_genetic_algorithm.py", "kind": "test-class", "line": "62-106", "tests": ["population valid", "operators preserve permutations (OX+PMX)", "true key beats random", "selection size", "argument validation"]},
+        {"name": "CrackTests", "path": "tests/test_genetic_algorithm.py", "kind": "test-class", "line": "110-119", "tests": ["full recovery on sample text"], "cost": "slowest test; 200x200 population x generations"}
+      ]
+    }
+  ],
+
+  "edges": [
+    {"caller": "main.py:main", "callee": "main.py:benchmark", "kind": "call"},
+    {"caller": "main.py:main", "callee": "main.py:show_result", "kind": "call", "note": "indirect, through benchmark"},
+    {"caller": "main.py:main", "callee": "genetic_algorithm.py:crack", "kind": "call"},
+    {"caller": "main.py:main", "callee": "genetic_algorithm.py:decrypt", "kind": "call"},
+    {"caller": "main.py:main", "callee": "corpus.py:normalize", "kind": "call", "note": "encrypt subcommand normalises before encrypting — this is what enforces letters-only"},
+    {"caller": "main.py:main", "callee": "corpus.py:load_corpus", "kind": "call"},
+    {"caller": "main.py:main", "callee": "ngram.py:NgramModel.load", "kind": "call"},
+    {"caller": "main.py:main", "callee": "cipher.py:SubstitutionCipher", "kind": "construct", "note": "encrypt subcommand only"},
+    {"caller": "main.py:benchmark", "callee": "cipher.py:SubstitutionCipher.cipher", "kind": "call", "note": "monoalphabetic, fresh random key per run"},
+    {"caller": "main.py:benchmark", "callee": "genetic_algorithm.py:crack", "kind": "call"},
+    {"caller": "main.py:benchmark", "callee": "main.py:letter_accuracy", "kind": "call"},
+    {"caller": "main.py:benchmark", "callee": "genetic_algorithm.py:decrypt", "kind": "call"},
+    {"caller": "main.py:benchmark", "callee": "main.py:show_result", "kind": "call", "note": "only when verbose >= 1"},
+    {"caller": "main.py:show_result", "callee": "genetic_algorithm.py:key_to_string", "kind": "call"},
+    {"caller": "main.py:show_result", "callee": "genetic_algorithm.py:decrypt", "kind": "call"},
+    {"caller": "main.py:show_result", "callee": "ngram.py:NgramModel.score", "kind": "call"},
+    {"caller": "genetic_algorithm.py:crack", "callee": "genetic_algorithm.py:build_toolbox", "kind": "call"},
+    {"caller": "genetic_algorithm.py:crack", "callee": "deap.algorithms.eaMuPlusLambda", "kind": "call"},
+    {"caller": "genetic_algorithm.py:crack", "callee": "genetic_algorithm.py:decrypt", "kind": "call", "note": "verbose output only"},
+    {"caller": "genetic_algorithm.py:crack", "callee": "deap.tools.HallOfFame", "kind": "construct", "note": "one global + one per try"},
+    {"caller": "genetic_algorithm.py:build_toolbox", "callee": "corpus.py:normalize", "kind": "call", "note": "normalises the ciphertext once, outside the evaluation loop"},
+    {"caller": "genetic_algorithm.py:build_toolbox", "callee": "genetic_algorithm.py:decrypt", "kind": "closure", "note": "captured by evaluate()"},
+    {"caller": "genetic_algorithm.py:build_toolbox", "callee": "ngram.py:NgramModel.score", "kind": "closure", "note": "HOT PATH: the fitness call"},
+    {"caller": "genetic_algorithm.py:build_toolbox", "callee": "genetic_algorithm.py:_CROSSOVERS", "kind": "lookup"},
+    {"caller": "genetic_algorithm.py:decrypt", "callee": "genetic_algorithm.py:key_to_string", "kind": "call"},
+    {"caller": "genetic_algorithm.py:decryption_key_from_encryption_key", "callee": "corpus.py:ALPHABET", "kind": "uses"},
+    {"caller": "genetic_algorithm.py:random_key", "callee": "genetic_algorithm.py:KEY_LENGTH", "kind": "uses"},
+    {"caller": "ngram.py:NgramModel.from_text", "callee": "corpus.py:normalize", "kind": "call"},
+    {"caller": "ngram.py:NgramModel.score", "callee": "ngram.py:NgramModel._log_probs", "kind": "reads"},
+    {"caller": "ngram.py:NgramModel.score", "callee": "ngram.py:NgramModel.floor", "kind": "reads"},
+    {"caller": "ngram.py:_main", "callee": "corpus.py:load_corpus", "kind": "call"},
+    {"caller": "ngram.py:_main", "callee": "ngram.py:NgramModel.from_text", "kind": "call"},
+    {"caller": "corpus.py:normalize", "callee": "corpus.py:fold_diacritics", "kind": "call"},
+    {"caller": "corpus.py:normalize", "callee": "corpus.py:_NOT_LETTER", "kind": "reads"},
+    {"caller": "corpus.py:load_corpus", "callee": "corpus.py:strip_boilerplate", "kind": "call"},
+    {"caller": "corpus.py:load_corpus", "callee": "corpus.py:normalize", "kind": "call"},
+    {"caller": "corpus.py:load_corpus", "callee": "corpus.py:_iter_text_files", "kind": "call"},
+    {"caller": "corpus.py:download", "callee": "corpus.py:resolve_source", "kind": "call"},
+    {"caller": "corpus.py:_main", "callee": "corpus.py:download", "kind": "call"},
+    {"caller": "corpus.py:_main", "callee": "corpus.py:load_corpus", "kind": "call"},
+    {"caller": "cipher.py:SubstitutionCipher", "callee": "cipher.py:_STRATEGIES", "kind": "lookup"},
+    {"caller": "cipher.py:_CaesarStrategy", "callee": "cipher.py:_substitute", "kind": "call"},
+    {"caller": "cipher.py:_MonoalphabeticStrategy", "callee": "cipher.py:_substitute", "kind": "call"}
+  ],
+
+  "dataflow": [
+    {"stage": 1, "name": "acquire", "symbol": "corpus.py:download", "in": "slug or URL", "out": "data/corpus/{train,test}/*.txt"},
+    {"stage": 2, "name": "clean", "symbol": "corpus.py:strip_boilerplate", "in": "raw book text", "out": "body text"},
+    {"stage": 3, "name": "normalise", "symbol": "corpus.py:normalize", "in": "body text", "out": "a-z letter stream (spaces gone)"},
+    {"stage": 4, "name": "count", "symbol": "ngram.py:NgramModel.from_text", "in": "train letter stream", "out": "counts dict (overlapping windows)"},
+    {"stage": 5, "name": "serialise", "symbol": "ngram.py:NgramModel.save", "in": "counts", "out": "data/pl_quadgrams.json"},
+    {"stage": 6, "name": "encrypt", "symbol": "cipher.py:_MonoalphabeticStrategy.cipher", "in": "500-letter excerpt", "out": "ciphertext (same length)"},
+    {"stage": 7, "name": "seed", "symbol": "genetic_algorithm.py:random_key", "in": "KEY_LENGTH", "out": "300 random permutations"},
+    {"stage": 8, "name": "evaluate", "symbol": "genetic_algorithm.py:build_toolbox.evaluate", "in": "individual", "out": "(log10 score,)"},
+    {"stage": 9, "name": "vary", "symbol": "deap.algorithms.varOr", "in": "population", "out": "300 offspring (20% OX, 80% swap)"},
+    {"stage": 10, "name": "select", "symbol": "deap.tools.selTournament", "in": "600 candidates", "out": "300 survivors"},
+    {"stage": 11, "name": "record", "symbol": "deap.tools.HallOfFame", "in": "every evaluated individual", "out": "best-ever key"},
+    {"stage": 12, "name": "decrypt", "symbol": "genetic_algorithm.py:decrypt", "in": "ciphertext + best key", "out": "recovered plaintext"},
+    {"stage": 13, "name": "measure", "symbol": "main.py:letter_accuracy", "in": "true + recovered", "out": "accuracy in [0,1]"}
+  ],
+
+  "invariants": [
+    {"id": "INV-1", "statement": "Every individual is a permutation of range(26) at every point in the run.", "enforced_by": ["random.sample in toolbox.indices", "cxOrdered/cxPartialyMatched are permutation-safe", "mutShuffleIndexes only swaps"], "tested_by": ["test_genetic_algorithm.ToolboxTests.test_population_contains_valid_keys", "test_genetic_algorithm.ToolboxTests.test_operators_preserve_permutations"], "breaks_if": "replacing an operator with a non-permutation-safe one, or using uniform crossover on the list"},
+    {"id": "INV-2", "statement": "decrypt is length-preserving and case-preserving.", "enforced_by": "str.translate with lower+upper tables", "tested_by": ["test_genetic_algorithm.KeyRepresentationTests.test_identity_key_is_noop", "test_cipher.SubstitutionCipherTests.test_cipher_preserves_case"], "breaks_if": "introducing a key-dependent filter, or a cipher that drops characters"},
+    {"id": "INV-3", "statement": "Fitness is deterministic for a given (ciphertext, model, key) triple.", "enforced_by": "no randomness in NgramModel.score", "tested_by": ["test_genetic_algorithm.ToolboxTests.test_true_key_beats_random_keys"], "breaks_if": "adding sampling, temperature or per-call smoothing noise to the score"},
+    {"id": "INV-4", "statement": "sum(P(g) for observed g) == 1 and floor < min(log_prob).", "enforced_by": "NgramModel.__init__", "tested_by": ["test_ngram.NgramModelTests.test_probabilities_sum_to_one", "test_ngram.NgramModelTests.test_unseen_ngram_gets_floor"], "breaks_if": "changing smoothing without updating the floor formula"},
+    {"id": "INV-5", "statement": "The model, the cipher and the GA all operate on the same 26 symbols; nothing outside a-z reaches the score.", "enforced_by": ["corpus.ALPHABET", "main.py encrypt normalises first", "benchmark feeds normalized excerpts"], "tested_by": ["test_corpus.NormalizeTests.*"], "breaks_if": "adding a symbol without widening ALPHABET and KEY_LENGTH together"},
+    {"id": "INV-6", "statement": "The true key always scores strictly higher than a random key on the same ciphertext.", "enforced_by": "the language model", "tested_by": ["test_genetic_algorithm.ToolboxTests.test_true_key_beats_random_keys"], "breaks_if": "a model trained on unrelated language, or too short a ciphertext"},
+    {"id": "INV-7", "statement": "cxpb + mutpb <= 1.0 (asserted inside deap.algorithms.varOr).", "enforced_by": "DEAP assertion", "current_values": "0.2 + 0.8 = 1.0 (no reproduction branch)", "breaks_if": "raising one probability without lowering the other"},
+    {"id": "INV-8", "statement": "crack() returns the best key ever evaluated, never a worse one, as tries increases.", "enforced_by": "global HallOfFame(1) updated from each try's HallOfFame", "breaks_if": "replacing HallOfFame with 'last population's best'"},
+    {"id": "INV-9", "statement": "Evaluation never re-normalises the ciphertext (normalisation happens once in build_toolbox).", "enforced_by": "closure over `letters`", "breaks_if": "calling normalize inside evaluate — a large, silent slowdown"},
+    {"id": "INV-10", "statement": "Training and benchmark data never overlap by author.", "enforced_by": "convention: separate data/corpus/train and data/corpus/test directories", "enforced_by_code": "none — this is a manual discipline, the only real gap in the harness", "breaks_if": "passing train paths to main.py benchmark"}
+  ],
+
+  "hotspots": [
+    {"symbol": "ngram.py:NgramModel.score", "why": "called 271800 times per crack() call, each doing 497 dict lookups", "cost": "dominant CPU term", "safe_optimisations": ["precompute byte-level tables", "cache scores by tuple(key)", "parallelise via toolbox.map"], "unsafe": ["changing the return scale without touching weights=(1.0,)", "normalising inside"]},
+    {"symbol": "genetic_algorithm.py:build_toolbox", "why": "single place where all operator choices are made; every experiment starts here", "note": "crossover, swap_probability, tournament_size are keyword-only"},
+    {"symbol": "genetic_algorithm.py:crack", "why": "cxpb/mutpb and the restart strategy are literals inside this function", "note": "to tune them you must edit the file or add parameters"},
+    {"symbol": "main.py:benchmark", "why": "random.randrange(len(test_text) - length) raises ValueError if the test corpus is shorter than `length`", "note": "guard needed if short test corpora are ever used"},
+    {"symbol": "tests/test_genetic_algorithm.py:CrackTests", "why": "the slowest test; runs a full GA at 200x200", "note": "keep it small; it dominates the 5 s suite"}
+  ],
+
+  "known_gaps": [
+    {"id": "GAP-1", "issue": "No control baseline (letter-frequency analysis or hill climbing) at equal evaluation budget.", "impact": "The claim that the GA is a good choice is currently unsupported.", "source": "TODO.md item 2"},
+    {"id": "GAP-2", "issue": "No plot/export of fitness per generation or accuracy vs ciphertext length.", "impact": "Report figures must be produced by hand from -vv output.", "source": "TODO.md item 3"},
+    {"id": "GAP-3", "issue": "cxpb/mutpb/tournament_size/crossover are not exposed on the CLI.", "impact": "Sweeps require code edits.", "source": "genetic_algorithm.py:104-134"},
+    {"id": "GAP-4", "issue": "NgramModel has no smoothing beyond a constant floor and no back-off.", "impact": "A plausible-but-unseen sequence is scored as badly as noise; a likely cause of the ~1-in-3 stall rate.", "source": "ngram.py:36-39"},
+    {"id": "GAP-5", "issue": "No test asserts that benchmark never reads the train corpus.", "impact": "Train/test separation is convention only (INV-10).", "source": "main.py:benchmark"},
+    {"id": "GAP-6", "issue": "Minimum viable ciphertext length is unknown.", "impact": "The 500-character criterion is a given, not a derived result.", "source": "TODO.md item 1"},
+    {"id": "GAP-7", "issue": "Single-objective, single-model; no per-author or per-genre adaptation.", "impact": "Accuracy may drop on registers far from the training corpus.", "source": "DESCRIPTION.md section 12"},
+    {"id": "GAP-8", "issue": "Caesar strategy exists but is never benchmarked.", "impact": "Dead-ish code from the educational demo; harmless, but not exercised by main.py.", "source": "cipher.py:24-34"}
+  ],
+
+  "experiment_levers": [
+    {"lever": "n-gram order", "where": "ngram.py build --n / NgramModel.from_text(n=)", "values_tried": [3, 4], "default": 4},
+    {"lever": "crossover operator", "where": "build_toolbox(crossover=)", "values_tried": ["ordered", "pmx"], "default": "ordered"},
+    {"lever": "crossover probability", "where": "crack cxpb literal", "values_tried": [0.2], "default": 0.2},
+    {"lever": "mutation probability", "where": "crack mutpb literal", "values_tried": [0.8], "default": 0.8},
+    {"lever": "swap probability per gene", "where": "build_toolbox(swap_probability=)", "values_tried": [0.0385], "default": "1/26"},
+    {"lever": "tournament size", "where": "build_toolbox(tournament_size=)", "values_tried": [3], "default": 3},
+    {"lever": "population size", "where": "crack(population_size=)", "values_tried": [200, 300], "default": 300},
+    {"lever": "generations per try", "where": "crack(generations=)", "values_tried": [150, 200, 300], "default": 150},
+    {"lever": "restarts", "where": "crack(tries=) / --tries", "values_tried": [1, 3, 6], "default": 6},
+    {"lever": "ciphertext length", "where": "main.py benchmark --length", "values_tried": [500], "default": 500},
+    {"lever": "runs per benchmark", "where": "main.py benchmark --runs", "values_tried": [2, 20], "default": 20}
+  ],
+
+  "recorded_results": [
+    {"claim": "6 tries x 150 generations solved 40/40 test texts; 3 tries x 300 solved 38/40", "source": "genetic_algorithm.py:119-122 comment", "status": "author-recorded, not reproducible from the repo without the corpus"},
+    {"claim": "A single 150-generation run stalls in a local optimum about 1 time in 3", "source": "genetic_algorithm.py:120-121 comment", "status": "author-recorded"},
+    {"claim": "eaSimple stalled around 30% accuracy on 500-letter texts", "source": "genetic_algorithm.py:119-120 comment", "status": "author-recorded; motivates (mu+lambda)"},
+    {"claim": "500-letter excerpt, 4-gram model on sample_text: true key -1332.5, random key -2615.1, all-floor bound -2616.8", "source": "measured in this session", "status": "reproducible"},
+    {"claim": "4 letters absent from a 500-letter excerpt => 24 keys with byte-identical fitness", "source": "measured in this session", "status": "reproducible"},
+    {"claim": "swap mutation: mean Hamming distance 1.86, 38.3% unchanged, always a permutation", "source": "measured in this session, 2000 draws at indpb=1/26", "status": "reproducible"},
+    {"claim": "tournament k=3 over 600 candidates: 397/600 never selected, best selected ~1.5x per generation", "source": "measured in this session", "status": "reproducible"},
+    {"claim": "cxOrdered is identical to a Goldberg OX reference on 3000 random cases; cxPartialyMatched diverges from the copy-and-repair textbook variant in ~60% of cases but is always a valid permutation", "source": "measured in this session", "status": "reproducible", "note": "implementation detail of DEAP, not a bug in this repo"}
+  ],
+
+  "planning": {
+    "recommended_order": [
+      {"step": 1, "task": "Build the real corpus and model (needs network once), then record a baseline benchmark at --seed 0, --runs 20.", "unblocks": ["GAP-1", "GAP-2", "GAP-6"], "touch": ["corpus.py", "ngram.py", "main.py"], "risk": "low"},
+      {"step": 2, "task": "Expose cxpb/mutpb/crossover/tournament_size as crack() parameters and CLI flags.", "unblocks": ["GAP-3"], "touch": ["genetic_algorithm.py", "main.py"], "risk": "low", "invariant_watch": ["INV-7"]},
+      {"step": 3, "task": "Add a hill-climbing baseline that reuses build_toolbox's evaluate and spends the same 271800 evaluations.", "unblocks": ["GAP-1"], "touch": ["new module"], "risk": "medium", "invariant_watch": ["INV-1", "INV-3"]},
+      {"step": 4, "task": "Sweep n in {3,4}, crossover in {ordered,pmx}, and mutation strength; log to CSV.", "unblocks": ["GAP-3", "GAP-6"], "touch": ["main.py", "genetic_algorithm.py"], "risk": "medium", "invariant_watch": ["INV-6"]},
+      {"step": 5, "task": "Find the shortest ciphertext that still reaches >95% (bisect length).", "unblocks": ["GAP-6"], "touch": ["main.py"], "risk": "low", "invariant_watch": ["INV-6"]},
+      {"step": 6, "task": "Export per-generation best fitness from the existing Logbook (verbose=2 already collects it) and plot.", "unblocks": ["GAP-2"], "touch": ["genetic_algorithm.py"], "risk": "low"},
+      {"step": 7, "task": "Write the report: threat model, method, baseline comparison, sweeps, length curve, conclusions.", "unblocks": [], "touch": ["docs"], "risk": "low"}
+    ],
+    "guardrails": [
+      "Never let the model see test-corpus text (INV-10). If you add a caching layer, key it by (model path, ciphertext).",
+      "Any change to the score's scale invalidates weights=(1.0,) and the recorded_results below; DESCRIPTION.md section 10 describes the landscape qualitatively only, so it survives a rescale but the numbers here do not.",
+      "If you widen ALPHABET, KEY_LENGTH, the key length in tests, and the 26! argument all change together.",
+      "Before claiming an operator change helps, compare at the same evaluation budget (271800) and the same --seed."
+    ]
+  },
+
+  "reading_order": [
+    "DESCRIPTION.md sections 1-2 (problem, pipeline)",
+    "corpus.py (alphabet + normalisation: everything downstream depends on it)",
+    "ngram.py (the fitness function)",
+    "genetic_algorithm.py (encoding, operators, crack)",
+    "main.py (how an experiment is actually run)",
+    "tests/ (the executable specification of the invariants above)"
+  ]
+}
