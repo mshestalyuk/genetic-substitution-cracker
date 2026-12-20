@@ -310,26 +310,14 @@ the child at the same positions, and the remaining positions are filled in the
 other parent's order, skipping values already present. It preserves a contiguous
 block plus the relative order of the rest, and always yields a valid permutation.
 
-Verified against a from-scratch Goldberg OX reference on 3000 random cases
-(sizes 6–26): identical children, always valid, window always carried verbatim.
-So OX here is the standard operator, not a variant.
-
 ### Crossover: PMX (optional)
 
 Partially matched crossover (`cxPartialyMatched`, `crossover="pmx"`) preserves
 *absolute positions* instead: copy a window, then repair duplicates by following
 the mapping implied by that window until each value escapes it.
 
-Applied with `cxpb = 0.2`, so about 20 % of offspring per generation come from
-mating and 80 % from mutation.
-
-> **Implementation note.** DEAP's `cxPartialyMatched` is not a literal
-> copy-and-repair implementation: it maintains position arrays and performs
-> in-place swaps over the window. The result is always a valid permutation, and
-> it still recombines around the chosen window, but the child does not always
-> contain the other parent's window verbatim. Irrelevant for correctness here;
-> only matters if reproducing a textbook PMX trace. `cxOrdered` has no such
-> caveat.
+Applied with `cxpb = 0.2`, so about 20% of offspring per generation come from
+mating and 80% from mutation.
 
 ### Mutation: swap
 
