@@ -5,15 +5,15 @@ Runs paired experiments comparing:
      frequency-rank, lab1 affine brute-force, equal-budget swap hill climbing)
      across short/medium/long texts (25 / 100 / 500 chars).
   2. Ciphertext length sweep (25, 50, 75, 100, 150, 200, 300, 500, 1000 chars).
-  3. Crossover strategies: OX (ordered), PMX, and mutation-only ablation,
+  3. Affine-cipher sanity check showing affine brute-force works on
+     affine ciphertexts and fails on general monoalphabetic ciphertexts.
+  4. Crossover strategies: OX (ordered), PMX, and mutation-only ablation,
      with per-generation convergence curves.
-  4. Hyperparameter sweeps at L=500, n=4:
+  5. Hyperparameter sweeps at L=500, n=4:
        - cxpb / mutpb balance (for both OX and PMX)
        - swap_probability (indpb)
        - tournament_size
        - (population_size, generations, tries) at fixed ~270k eval budget
-  5. Affine-cipher sanity check showing lab1's affine brute-force works on
-     affine ciphertexts and fails on general monoalphabetic ciphertexts.
 
 All outputs (CSVs and JSON convergence traces) are written to data/benchmarks/.
 Existing project modules and lab1/main.py are imported read-only and unmodified.
@@ -576,7 +576,7 @@ def exp_lengths(workers: int) -> None:
 
 
 def exp_crossover(workers: int) -> None:
-    """Exp 3: OX vs PMX vs mutation-only (single-try, 24 paired runs — avoids ceiling saturation)."""
+    """Exp 4: OX vs PMX vs mutation-only (single-try, 24 paired runs — avoids ceiling saturation)."""
     tasks = []
     configs = [
         ("ox", "ordered", 0.2, 0.8),
@@ -604,26 +604,26 @@ def exp_crossover(workers: int) -> None:
                     }
                 )
     run_batch(
-        "Exp 3: crossover strategies (OX vs PMX vs mutation-only; tries=1, 24 runs)",
+        "Exp 4: crossover strategies (OX vs PMX vs mutation-only; tries=1, 24 runs)",
         tasks,
         workers,
-        OUT_DIR / "exp3_crossover.csv",
-        OUT_DIR / "exp3_crossover_curves.json",
+        OUT_DIR / "exp4_crossover.csv",
+        OUT_DIR / "exp4_crossover_curves.json",
     )
 
 
 def exp_hparams(workers: int) -> None:
-    """Exp 4: hyperparameter sweeps at L=500, n=4.
+    """Exp 5: hyperparameter sweeps at L=500, n=4.
 
-    4a/4b/4c use 20 independent single tries (tries=1) per config to measure
-    per-try stall rates without hitting a 100% ceiling. 4d compares full
+    5a/5b/5c use 20 independent single tries (tries=1) per config to measure
+    per-try stall rates without hitting a 100% ceiling. 5d compares full
     ~270k-eval budget allocations across (pop_size, generations, tries).
     """
     single_instances = make_instances(500, 20)
     budget_instances = make_instances(500, 8)
     tasks = []
 
-    # 4a: cxpb / mutpb balance for OX and PMX
+    # 5a: cxpb / mutpb balance for OX and PMX
     for cx in ("ordered", "pmx"):
         for cxpb in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
             mutpb = round(1.0 - cxpb, 2)
@@ -642,7 +642,7 @@ def exp_hparams(workers: int) -> None:
                     }
                 )
 
-    # 4b: swap_probability (indpb)
+    # 5b: swap_probability (indpb)
     for mult in (0.5, 1.0, 2.0, 4.0, 8.0):
         indpb = mult / KEY_LENGTH
         for inst in single_instances:
@@ -658,7 +658,7 @@ def exp_hparams(workers: int) -> None:
                 }
             )
 
-    # 4c: tournament_size
+    # 5c: tournament_size
     for tsize in (2, 3, 5, 7, 10):
         for inst in single_instances:
             tasks.append(
@@ -673,7 +673,7 @@ def exp_hparams(workers: int) -> None:
                 }
             )
 
-    # 4d: fixed ~270k eval budget trade-off: pop_size x generations x tries
+    # 5d: fixed ~270k eval budget trade-off: pop_size x generations x tries
     budget_configs = [
         (100, 450, 6),
         (150, 300, 6),
@@ -700,15 +700,15 @@ def exp_hparams(workers: int) -> None:
             )
 
     run_batch(
-        "Exp 4: hyperparameter sweeps (cxpb, indpb, tournament, pop/gen/tries)",
+        "Exp 5: hyperparameter sweeps (cxpb, indpb, tournament, pop/gen/tries)",
         tasks,
         workers,
-        OUT_DIR / "exp4_hparams.csv",
+        OUT_DIR / "exp5_hparams.csv",
     )
 
 
 def exp_affine_sanity(workers: int) -> None:
-    """Exp 5: verify lab1 affine brute-force on affine-encrypted ciphertexts."""
+    """Exp 3: verify affine brute-force on affine-encrypted ciphertexts."""
     tasks = []
     for L in (25, 100, 500):
         instances = make_instances(L, 8, affine=True)
@@ -755,10 +755,10 @@ def exp_affine_sanity(workers: int) -> None:
                 }
             )
     run_batch(
-        "Exp 5: affine-cipher sanity check (L=25,100,500; tries=6, 8 runs)",
+        "Exp 3: affine-cipher sanity check (L=25,100,500; tries=6, 8 runs)",
         tasks,
         workers,
-        OUT_DIR / "exp5_affine_sanity.csv",
+        OUT_DIR / "exp3_affine_sanity.csv",
     )
 
 
@@ -818,26 +818,26 @@ def main() -> None:
     parser.add_argument(
         "--only",
         nargs="+",
-        choices=["ngrams", "lengths", "crossover", "hparams", "affine", "followup"],
+        choices=["ngrams", "lengths", "affine", "crossover", "hparams", "followup"],
         help="Run only the named experiment(s)",
     )
     parser.add_argument("--workers", type=int, default=max(1, (mp.cpu_count() or 4) - 2))
     args = parser.parse_args()
 
     _init_globals()
-    selected = args.only or ["ngrams", "lengths", "crossover", "hparams", "affine"]
+    selected = args.only or ["ngrams", "lengths", "affine", "crossover", "hparams"]
     t_all = time.perf_counter()
 
     if "ngrams" in selected:
         exp_ngrams(args.workers)
     if "lengths" in selected:
         exp_lengths(args.workers)
+    if "affine" in selected:
+        exp_affine_sanity(args.workers)
     if "crossover" in selected:
         exp_crossover(args.workers)
     if "hparams" in selected:
         exp_hparams(args.workers)
-    if "affine" in selected:
-        exp_affine_sanity(args.workers)
     if "followup" in selected:
         exp_followup_tourn8(args.workers)
 

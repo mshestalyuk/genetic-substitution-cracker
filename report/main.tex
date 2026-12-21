@@ -201,7 +201,7 @@ Porównanie obu szyfrów zestawiono w tabeli~\ref{tab:ciphers}. Różnica ponad 
 \setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}lll@{}}
 \toprule
-\textbf{Cecha} & \textbf{Szyfr afiniczny (kontekst \texttt{lab1})} & \textbf{Monoalfabetyczny (cel projektu)} \\
+\textbf{Cecha} & \textbf{Szyfr afiniczny (model bazowy)} & \textbf{Monoalfabetyczny (cel projektu)} \\
 \midrule
 Wzór szyfrowania & \(e(x) = (ax + b) \bmod 26,\ \gcd(a,26)=1\) & \(e(x) = \pi(x),\ \pi \in S_{26}\) \\
 Przestrzeń kluczy & \(12 \times 26 = 312\) & \(26! \approx 4{,}03 \times 10^{26}\) \\
@@ -234,8 +234,8 @@ Próg \(95\%\) oznacza w praktyce tekst w pełni czytelny dla człowieka (ewentu
 
 Głównym rozwiązaniem jest algorytm genetyczny zaimplementowany w bibliotece \texttt{DEAP}~\cite{fortin2012deap}, wykorzystujący sumę logarytmów prawdopodobieństw n-gramów znakowych jako funkcję przystosowania (\emph{fitness}). Aby rzetelnie ocenić, czy GA faktycznie wnosi wartość ponad prostsze metody, w środowisku testowym zestawiono go z trzema algorytmami bazowymi:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{\texttt{lab1\_freq\_rank}} -- klasyczna analiza częstości pojedynczych liter wykorzystująca funkcję \texttt{count\_letters} z zewnętrznego skryptu laboratorium~1 i dopasowująca rangi wystąpień w szyfrogramie do rang w korpusie treningowym;
-  \item \textbf{\texttt{lab1\_affine\_bf}} -- wyczerpujące przeszukanie wszystkich \(312\) poprawnych kluczy afinicznych \((a,b)\) (z poprawką brakującego przesunięcia ASCII \texttt{+97}) i wybór klucza maksymalizującego wynik modelu 4-gramowego;
+  \item \textbf{naiwne przypisanie} -- klasyczna analiza częstości pojedynczych liter (\texttt{count\_letters}), dopasowująca rangi wystąpień w szyfrogramie do rang w korpusie treningowym;
+  \item \textbf{afiniczny brute-force} -- wyczerpujące przeszukanie wszystkich \(312\) poprawnych kluczy afinicznych \((a,b)\) i wybór klucza maksymalizującego wynik modelu 4-gramowego;
   \item \textbf{\texttt{hill\_climb}} -- wielostartowy algorytm wspinaczkowy (\emph{first-improvement pairwise-swap hill climbing}) przeszukujący sąsiedztwo zamian par liter przy użyciu dokładnie tej samej funkcji oceny n-gramowej i identycznego budżetu \(271\,800\) ewaluacji.
 \end{enumerate}
 
@@ -304,7 +304,7 @@ gdzie \(T\) oznacza łączną liczbę wszystkich okien \(n\)-gramowych w korpusi
 \end{equation}
 Wartości \(F(k)\) są ujemne, przy czym \textbf{im wyższa (bliższa zeru) wartość, tym tekst bardziej przypomina język polski} -- dlatego w \texttt{DEAP} problem jest maksymalizacją z wagą \texttt{weights=(1.0,)}. Stała podłoga \(\log_{10}(0{,}01 / T)\) zapobiega wartości \(-\infty\) i gwarantuje, że każdy zaobserwowany n-gram (nawet występujący raz) otrzymuje wynik wyższy niż n-gram niezaobserwowany. Należy zaznaczyć, że z uwagi na nakładanie się okien \(F(k)\) nie jest prawdziwą log-wiarygodnością probabilistyczną, lecz funkcją rankingu -- wystarczającą do porównywania kandydatów szyfrogramu o stałej długości \(L\).
 
-\textbf{Przypadek \(n=1\) a nierówność o ciągach jednomonotonicznych.} Dla unigramów (\(n=1\)) funkcja celu upraszcza się do sumy \(\sum_{\sigma \in \Sigma} f_c(\sigma)\,\ell(\pi(\sigma))\), gdzie \(f_c(\sigma)\) oznacza częstość litery szyfrogramu. Z \emph{nierówności o ciągach jednomonotonicznych} (ang.\ \emph{Rearrangement Inequality}) wynika, że taka suma osiąga maksimum globalne dokładnie wtedy, gdy największej częstości w szyfrogramie przypiszemy literę o największym prawdopodobieństwie w korpusie itd. Analitycznie oznacza to, że GA dla \(n=1\) nie jest w stanie przewyższyć natychmiastowego dopasowania rangowego \texttt{lab1\_freq\_rank}.
+\textbf{Przypadek \(n=1\) a nierówność o ciągach jednomonotonicznych.} Dla unigramów (\(n=1\)) funkcja celu upraszcza się do sumy \(\sum_{\sigma \in \Sigma} f_c(\sigma)\,\ell(\pi(\sigma))\), gdzie \(f_c(\sigma)\) oznacza częstość litery szyfrogramu. Z \emph{nierówności o ciągach jednomonotonicznych} (ang.\ \emph{Rearrangement Inequality}) wynika, że taka suma osiąga maksimum globalne dokładnie wtedy, gdy największej częstości w szyfrogramie przypiszemy literę o największym prawdopodobieństwie w korpusie itd. Analitycznie oznacza to, że GA dla \(n=1\) nie jest w stanie przewyższyć natychmiastowego naiwnego przypisania rangowego.
 
 \subsection{Operatory genetyczne zachowujące permutację}
 
@@ -419,7 +419,7 @@ Kod źródłowy podzielono na małe, niezależne moduły o jednokierunkowym prze
   \node[box, below=of main] (cipher) {cipher.py\\{\scriptsize Caesar / Monoalph.}};
   \node[bench, below=of ga] (bsuite) {benchmark\_suite.py\\{\scriptsize 12 proc., exp1--exp6}};
   \node[bench, below=of corpus] (plot) {plot\_benchmarks.py\\{\scriptsize 7 wykresów PNG}};
-  \node[ext, below=0.8cm of bsuite] (lab1) {lab1/main.py\\{\scriptsize (zewn.\ tylko odczyt)}};
+  \node[ext, below=0.8cm of bsuite] (base) {metody bazowe\\{\scriptsize (częstość, afiniczny BF)}};
 
   \draw[arr] (main) -- (ga);
   \draw[arr] (ga) -- (ngram);
@@ -429,7 +429,7 @@ Kod źródłowy podzielono na małe, niezależne moduły o jednokierunkowym prze
   \draw[barr] (bsuite) -- (ga);
   \draw[barr] (bsuite) -- (cipher);
   \draw[barr] (bsuite.north east) -- (ngram.south west);
-  \draw[barr] (bsuite) -- (lab1);
+  \draw[barr] (bsuite) -- (base);
   \draw[barr] (bsuite.east) -- (plot.west) node[midway,below=2pt,font=\scriptsize\color{muted},fill=white,inner sep=1.5pt] {CSV/JSON};
 \end{tikzpicture}
 \caption{Zależności modułów produkcyjnych (linia ciągła) oraz środowiska eksperymentalnego (linia przerywana).}
@@ -481,7 +481,7 @@ Znane ograniczenie obecnego API polega na tym, że funkcja \texttt{crack()} ma z
 
 Skrypt \texttt{benchmark\_suite.py} realizuje rzetelne, \textbf{sparowane} eksperymenty: dla każdej długości \(L\) wszystkie badane metody i konfiguracje otrzymują dokładnie te same trójki (tekst jawny, szyfrogram, ziarno), generowane z \texttt{MASTER\_SEED = 42} z pominięciem pierwszych i ostatnich \(500\) znaków korpusu testowego (aby uniknąć metadanych i numerów ISBN). Równoległość uzyskano przez pulę \(12\) procesów tworzonych metodą \texttt{fork}, które współdzielą modele n-gramowe i tekst testowy w trybie tylko do odczytu (\emph{copy-on-write}, bez kosztownej serializacji \emph{pickle}).
 
-W trakcie integracji zewnętrznego skryptu z laboratorium~1 (\path{advanced-cryptography/lab1/main.py}) wykryto, że jego funkcje \texttt{encode\_letter} i \texttt{decode\_letter} pomijają przesunięcie ASCII \texttt{+97} w wywołaniu \texttt{chr(...)}. W konsekwencji obudowa \texttt{lab1\_affine\_bf} w harnessie koryguje ten błąd lokalnie (bez modyfikowania pliku źródłowego), przeszukując wszystkie \(312\) kluczy afinicznych przy użyciu modelu 4-gramowego. Z kolei \texttt{lab1\_freq\_rank} wywołuje bezpośrednio funkcję \texttt{count\_letters}. Wszystkie 6 serii eksperymentalnych (z których \texttt{exp3} i \texttt{exp4a--c} celowo uruchomiono z \texttt{tries=1}, aby uniknąć nasycenia sufitu \(100\%\) i dokładnie zmierzyć prawdopodobieństwo sukcesu pojedynczej próby) zestawiono w tabeli~\ref{tab:experiments}. Wykresy generuje skrypt \texttt{plot\_benchmarks.py}.
+Jako proste punkty odniesienia zaimplementowano dwie metody bazowe: \emph{naiwne przypisanie} (dopasowujące rangi częstości liter z funkcji \texttt{count\_letters} do rozkładu unigramowego korpusu treningowego) oraz \emph{afiniczny brute-force} (wyczerpujące przeszukanie wszystkich \(312\) kluczy afinicznych przy użyciu modelu 4-gramowego). Wszystkie 6 serii eksperymentalnych (z których \texttt{exp4} i \texttt{exp5a--c} celowo uruchomiono z \texttt{tries=1}, aby uniknąć nasycenia sufitu \(100\%\) i dokładnie zmierzyć prawdopodobieństwo sukcesu pojedynczej próby) zestawiono w tabeli~\ref{tab:experiments}. Wykresy generuje skrypt \texttt{plot\_benchmarks.py}.
 
 \begin{table}[htbp]
 \centering
@@ -493,11 +493,11 @@ W trakcie integracji zewnętrznego skryptu z laboratorium~1 (\path{advanced-cryp
 \toprule
 \textbf{Seria} & \textbf{Plik CSV} & \textbf{Zakres badania} & \textbf{Próby / przebiegi} & \textbf{Wykres} \\
 \midrule
-\texttt{exp1} & \texttt{exp1\_ngrams.csv} & GA (\(n=1..4\)) vs.\ \texttt{hill\_climb} i \texttt{lab1} dla \(L\in\{25,100,500\}\) + krzywe & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:ngrams}, \ref{fig:gap} \\
+\texttt{exp1} & \texttt{exp1\_ngrams.csv} & GA (\(n=1..4\)) vs.\ \texttt{hill\_climb} i metody bazowe dla \(L\in\{25,100,500\}\) + krzywe & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:ngrams}, \ref{fig:gap} \\
 \texttt{exp2} & \texttt{exp2\_lengths\_extra.csv} & Dodatkowe długości \(L\in\{50,75,150,200,300,1000\}\) & \texttt{tries=6}, \(n=8\) (\(6\) dla \(1000\)) & Rys.~\ref{fig:lengths} \\
-\texttt{exp3} & \texttt{exp3\_crossover.csv} & OX vs.\ PMX vs.\ sama mutacja + krzywe zbieżności & \texttt{tries=1}, \(n=24\) & Rys.~\ref{fig:crossover} \\
-\texttt{exp4} & \texttt{exp4\_hparams.csv} & Strojenie \texttt{cxpb/mutpb}, \texttt{indpb}, \texttt{tournsize} oraz budżet \texttt{pop\(\times\)gen\(\times\)tries} & \texttt{tries=1}, \(n=20\) (\texttt{4d}: \(n=8\)) & Rys.~\ref{fig:hparams} \\
-\texttt{exp5} & \texttt{exp5\_affine\_sanity.csv} & Test kontrolny na szyfrogramach afinicznych (\(L=25,100,500\)) & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:affine} \\
+\texttt{exp3} & \texttt{exp3\_affine\_sanity.csv} & Test kontrolny na szyfrogramach afinicznych (\(L=25,100,500\)) & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:affine} \\
+\texttt{exp4} & \texttt{exp4\_crossover.csv} & OX vs.\ PMX vs.\ sama mutacja + krzywe zbieżności & \texttt{tries=1}, \(n=24\) & Rys.~\ref{fig:crossover} \\
+\texttt{exp5} & \texttt{exp5\_hparams.csv} & Strojenie \texttt{cxpb/mutpb}, \texttt{indpb}, \texttt{tournsize} oraz budżet \texttt{pop\(\times\)gen\(\times\)tries} & \texttt{tries=1}, \(n=20\) (\texttt{5d}: \(n=8\)) & Rys.~\ref{fig:hparams} \\
 \midrule
 \texttt{exp6} & \texttt{exp6\_followup\_tourn8.csv} & \textbf{Badanie uzupełniające:} \texttt{t=8}, \(300\times 150\times 6\) (OX i PMX) dla \(L=25..500\) (96 wierszy) & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:followup} \\
 \bottomrule
@@ -513,7 +513,7 @@ W pierwszej kolejności zaprezentowano kompletne wyniki głównej serii benchmar
 
 \subsection{Rząd modelu n-gramowego vs.\ algorytmy bazowe \texorpdfstring{\((L = 25, 100, 500)\)}{(L = 25, 100, 500)}}
 
-Tabela~\ref{tab:exp1} oraz rysunek~\ref{fig:ngrams} zestawiają skuteczność algorytmu genetycznego dla \(n=1\ldots 4\) z obiema metodami \texttt{lab1} oraz wspinaczką lokalną przy identycznym budżecie \(271\,800\) ewaluacji.
+Tabela~\ref{tab:exp1} oraz rysunek~\ref{fig:ngrams} zestawiają skuteczność algorytmu genetycznego dla \(n=1\ldots 4\) z metodami bazowymi (naiwnym przypisaniem oraz siłowym atakiem afinicznym) i wspinaczką lokalną przy identycznym budżecie \(271\,800\) ewaluacji.
 
 \begin{table}[htbp]
 \centering
@@ -525,8 +525,8 @@ Tabela~\ref{tab:exp1} oraz rysunek~\ref{fig:ngrams} zestawiają skuteczność al
 \toprule
 \(L\) & \textbf{Metoda} & \textbf{Śr.\ dokł.} & \textbf{Mediana} & \textbf{Std} & \textbf{\(>95\%\)} & \textbf{Śr./próbę} & \textbf{Śr.\ \texttt{gap}} & \textbf{\texttt{gap>0}} & \textbf{Czas} \\
 \midrule
-25  & \texttt{lab1\_freq\_rank} & 10,0\% & 4,0\% & 13,2\% & 0/8 & 0,0\% & \(+1{,}90\) & 8/8 & \(<0{,}001\)\,s \\
-25  & \texttt{lab1\_affine\_bf} & 5,0\%  & 0,0\% & 8,8\%  & 0/8 & 0,0\% & \(-45{,}63\) & 0/8 & \(0{,}006\)\,s \\
+25  & naiwne przypisanie & 10,0\% & 4,0\% & 13,2\% & 0/8 & 0,0\% & \(+1{,}90\) & 8/8 & \(<0{,}001\)\,s \\
+25  & afiniczny BF & 5,0\%  & 0,0\% & 8,8\%  & 0/8 & 0,0\% & \(-45{,}63\) & 0/8 & \(0{,}006\)\,s \\
 25  & \texttt{hill\_climb\_n1}  & 13,5\% & 10,0\% & 15,3\% & 0/8 & 0,0\% & \(+1{,}90\) & 8/8 & \(2{,}6\)\,s \\
 25  & \texttt{hill\_climb\_n2}  & 10,5\% & 4,0\% & 16,3\% & 0/8 & 0,0\% & \(+5{,}53\) & 8/8 & \(3{,}0\)\,s \\
 25  & \texttt{hill\_climb\_n3}  & 11,0\% & 0,0\% & 19,7\% & 0/8 & 0,0\% & \(+9{,}41\) & 8/8 & \(3{,}5\)\,s \\
@@ -536,8 +536,8 @@ Tabela~\ref{tab:exp1} oraz rysunek~\ref{fig:ngrams} zestawiają skuteczność al
 25  & \texttt{ga\_n3}           & 14,5\% & 8,0\% & 14,2\% & 0/8 & 0,0\% & \(+7{,}32\) & 7/8 & \(10{,}7\)\,s \\
 25  & \texttt{ga\_n4} (domyśl.) & 24,0\% & 16,0\% & 22,2\% & 0/8 & 0,0\% & \(+8{,}97\) & 7/8 & \(11{,}5\)\,s \\
 \midrule
-100 & \texttt{lab1\_freq\_rank} & 17,6\% & 19,0\% & 9,9\% & 0/8 & 0,0\% & \(+3{,}10\) & 8/8 & \(<0{,}001\)\,s \\
-100 & \texttt{lab1\_affine\_bf} & 2,0\%  & 1,0\% & 2,5\%  & 0/8 & 0,0\% & \(-251{,}64\) & 0/8 & \(0{,}013\)\,s \\
+100 & naiwne przypisanie & 17,6\% & 19,0\% & 9,9\% & 0/8 & 0,0\% & \(+3{,}10\) & 8/8 & \(<0{,}001\)\,s \\
+100 & afiniczny BF & 2,0\%  & 1,0\% & 2,5\%  & 0/8 & 0,0\% & \(-251{,}64\) & 0/8 & \(0{,}013\)\,s \\
 100 & \texttt{hill\_climb\_n1}  & 14,1\% & 11,5\% & 12,5\% & 0/8 & 0,0\% & \(+3{,}10\) & 8/8 & \(5{,}1\)\,s \\
 100 & \texttt{hill\_climb\_n2}  & 63,0\% & 63,5\% & 17,2\% & 0/8 & 0,0\% & \(+3{,}23\) & 8/8 & \(7{,}4\)\,s \\
 100 & \texttt{hill\_climb\_n3}  & 68,1\% & 70,5\% & 21,0\% & 0/8 & 0,0\% & \(-0{,}18\) & 4/8 & \(7{,}8\)\,s \\
@@ -547,8 +547,8 @@ Tabela~\ref{tab:exp1} oraz rysunek~\ref{fig:ngrams} zestawiają skuteczność al
 100 & \texttt{ga\_n3}           & 56,5\% & 56,5\% & 32,4\% & 0/8 & 2,1\% & \(-6{,}63\) & 3/8 & \(15{,}8\)\,s \\
 100 & \texttt{ga\_n4} (domyśl.) & 47,3\% & 41,5\% & 28,4\% & 0/8 & 0,0\% & \(-35{,}21\) & 1/8 & \(18{,}4\)\,s \\
 \midrule
-500 & \texttt{lab1\_freq\_rank} & 20,8\% & 23,3\% & 11,1\% & 0/8 & 0,0\% & \(+3{,}28\) & 8/8 & \(<0{,}001\)\,s \\
-500 & \texttt{lab1\_affine\_bf} & 3,8\%  & 3,2\% & 5,1\%  & 0/8 & 0,0\% & \(-1401{,}43\) & 0/8 & \(0{,}063\)\,s \\
+500 & naiwne przypisanie & 20,8\% & 23,3\% & 11,1\% & 0/8 & 0,0\% & \(+3{,}28\) & 8/8 & \(<0{,}001\)\,s \\
+500 & afiniczny BF & 3,8\%  & 3,2\% & 5,1\%  & 0/8 & 0,0\% & \(-1401{,}43\) & 0/8 & \(0{,}063\)\,s \\
 500 & \texttt{hill\_climb\_n1}  & 21,2\% & 21,3\% & 11,3\% & 0/8 & 0,0\% & \(+3{,}28\) & 8/8 & \(26{,}1\)\,s \\
 500 & \texttt{hill\_climb\_n2}  & \textbf{100,0\%} & \textbf{100,0\%} & 0,0\% & \textbf{8/8} & \textbf{100,0\%} & \(0{,}00\) & 0/8 & \(34{,}7\)\,s \\
 500 & \texttt{hill\_climb\_n3}  & \textbf{100,0\%} & \textbf{100,0\%} & 0,0\% & \textbf{8/8} & \textbf{100,0\%} & \(0{,}00\) & 0/8 & \(33{,}1\)\,s \\
@@ -570,7 +570,7 @@ Tabela~\ref{tab:exp1} oraz rysunek~\ref{fig:ngrams} zestawiają skuteczność al
 
 Najważniejsze obserwacje z głównej serii \texttt{exp1}:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \textbf{Model \(n=1\) potwierdza teorię:} zgodnie z nierównością o ciągach jednomonotonicznych GA dla \(n=1\) spędza ok.\ \(30\,\text{s}\), dochodząc do tego samego sufitu \(19\text{--}21\%\), który \texttt{lab1\_freq\_rank} osiąga w czasie \(<0{,}1\,\text{ms}\) (identyczny średni \texttt{fitness\_gap = +3,28} przy \(L=500\)).
+  \item \textbf{Model \(n=1\) potwierdza teorię:} zgodnie z nierównością o ciągach jednomonotonicznych GA dla \(n=1\) spędza ok.\ \(30\,\text{s}\), dochodząc do tego samego sufitu \(19\text{--}21\%\), który naiwne przypisanie osiąga w czasie \(<0{,}1\,\text{ms}\) (identyczny średni \texttt{fitness\_gap = +3,28} przy \(L=500\)).
   \item \textbf{Skok jakości przy \(n \ge 2\):} na tekstach 500-znakowych bigramy podnoszą GA do \(95{,}0\%\) (\(6/8\)), trigramy osiągają \textbf{\(100{,}0\%\) (\(8/8\))} i są ok.\ \(25\%\) szybsze niż czterogramy (\(36{,}9\,\text{s}\) vs.\ \(49{,}2\,\text{s}\)), gdyż rzadziej uderzają w podłogę nieznanych okien. Domyślny \texttt{ga\_n4} osiąga \(98{,}9\%\) (\(7/8\)).
   \item \textbf{Przewaga wspinaczki lokalnej przy równym budżecie:} \texttt{hill\_climb} przewyższa domyślny GA na każdej długości \(L \ge 75\). Przy \(L=500\) rozwiązuje \(8/8\) już dla bigramów (\(n=2\)), a przy \(L=100\) osiąga \(79{,}5\%\) (mediana \(92{,}0\%\), \(3/8\)) wobec \(47{,}3\%\) (\(0/8\)) dla \texttt{ga\_n4}.
   \item \textbf{Uwaga metodyczna -- rozkład bimodalny (dlaczego \(98{,}9\%\) to \emph{nie} „jedna rzadka litera błędna”):} w wynikach \texttt{ga\_n4} dla \(L=500\) aż \textbf{\(7/8\) przebiegów odzyskało tekst bezbłędnie} (\(100{,}0\%\), \(\texttt{gap}=0{,}00\)), podczas gdy pojedynczy przypadek odstający \textbf{\texttt{run\_id=5} zatrzymał się na \(91{,}4\%\)} -- to aż \textbf{43 błędne litery na 500} i głęboko ujemna luka \(\texttt{fitness\_gap} = -140{,}83\) (\(-2372{,}14\) vs.\ prawdziwe \(-2231{,}31\)). Średnia \((7\times 100{,}0\% + 91{,}4\%)/8 = 98{,}925\%\) maskuje więc zjawisko „wszystko albo niedokończone wyszukiwanie”, dlatego wszędzie raportujemy ją razem z medianą, liczbą rozwiązań \(>95\%\) oraz wartościami odstającymi.
@@ -610,7 +610,7 @@ Rozszerzenie pomiarów o długości pośrednie oraz \(L=1000\) (\texttt{exp2\_le
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}rrlllll@{}}
 \toprule
-\(L\) & \textbf{Śr.\ unikal. liter} & \textbf{\texttt{ga\_n4} (domyśl.)} & \textbf{\texttt{ga\_n3}} & \textbf{\texttt{hill\_climb\_n4}} & \textbf{\texttt{lab1\_freq}} & \textbf{\texttt{lab1\_affine}} \\
+\(L\) & \textbf{Śr.\ unikal. liter} & \textbf{\texttt{ga\_n4} (domyśl.)} & \textbf{\texttt{ga\_n3}} & \textbf{\texttt{hill\_climb\_n4}} & \textbf{naiwne przyp.} & \textbf{afiniczny BF} \\
 \midrule
 25   & 13,25 & 24,0\% (0/8) & 14,5\% (0/8) & 10,5\% (0/8) & 10,0\% (0/8) & 5,0\% (0/8) \\
 50   & 19,25 & 38,3\% (0/8) & 28,0\% (0/8) & 36,8\% (0/8) & 15,0\% (0/8) & 14,0\% (0/8) \\
@@ -634,19 +634,19 @@ Rozszerzenie pomiarów o długości pośrednie oraz \(L=1000\) (\texttt{exp2\_le
 
 \textbf{Ocena progów \(25 / 100 / 500\):} długość \(25\) znaków jest zbyt krótka (średnio tylko \(13{,}3/26\) liter, brak identyfikowalności) i nadaje się wyłącznie jako test dolnej granicy. Długość \(100\) znaków jest bardzo dobrze dobrana -- leży w samym centrum strefy przejściowej (\(20{,}8/26\) liter) i wyraźnie różnicuje algorytmy. Z kolei \(500\) znaków sprawdza się jako kryterium zaliczeniowe, ale ulega nasyceniu (\(99\text{--}100\%\)), przez co słabo nadaje się do strojenia hiperparametrów. W przyszłych porównaniach najbardziej informatywną trójką progów jest \textbf{\(75 / 150 / 500\)} lub \textbf{\(100 / 200 / 500\)}. Praktyczny próg \(>95\%\) osiągany jest przy ok.\ \textbf{\(150\) znakach} dla \texttt{hill\_climb\_n4}, ok.\ \textbf{\(200\) znakach} dla \texttt{ga\_n4} oraz ok.\ \textbf{\(300\) znakach} dla \texttt{ga\_n3}.
 
-\subsection{Test kontrolny: szyfr afiniczny vs.\ monoalfabetyczny (\texttt{lab1})}
+\subsection{Test kontrolny: szyfr afiniczny vs.\ monoalfabetyczny (metody bazowe)}
 
-Aby upewnić się, że niska skuteczność narzędzia z laboratorium~1 na szyfrogramach monoalfabetycznych nie wynika z błędu w obudowie testowej, wykonano eksperyment kontrolny \texttt{exp5\_affine\_sanity.csv} na szyfrogramach zaszyfrowanych szyfrem afinicznym (tabela~\ref{tab:affine} i rys.~\ref{fig:affine}).
+Aby upewnić się, że niska skuteczność siłowego ataku afinicznego na szyfrogramach monoalfabetycznych nie wynika z błędu w obudowie testowej, wykonano eksperyment kontrolny \texttt{exp3\_affine\_sanity.csv} na szyfrogramach zaszyfrowanych szyfrem afinicznym (tabela~\ref{tab:affine} i rys.~\ref{fig:affine}).
 
 \begin{table}[htbp]
 \centering
-\caption{Porównanie metod na szyfrogramach afinicznych (\texttt{exp5}) i ogólnych monoalfabetycznych (\texttt{exp1}), 8 sparowanych przebiegów.}
+\caption{Porównanie metod na szyfrogramach afinicznych (\texttt{exp3}) i ogólnych monoalfabetycznych (\texttt{exp1}), 8 sparowanych przebiegów.}
 \label{tab:affine}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrllll@{}}
 \toprule
-\textbf{Rodzaj szyfru} & \(L\) & \textbf{\texttt{lab1\_affine\_bf}} & \textbf{\texttt{lab1\_freq\_rank}} & \textbf{\texttt{hill\_climb\_n4}} & \textbf{\texttt{ga\_n4} (domyśl.)} \\
+\textbf{Rodzaj szyfru} & \(L\) & \textbf{afiniczny BF} & \textbf{naiwne przypisanie} & \textbf{\texttt{hill\_climb\_n4}} & \textbf{\texttt{ga\_n4} (domyśl.)} \\
 \midrule
 Afiniczny (312 kluczy) & 25  & \textbf{100,0\% (8/8)} w 0,007\,s & 16,0\% (0/8) & 20,5\% (0/8) & 19,5\% (0/8) \\
 Afiniczny (312 kluczy) & 100 & \textbf{100,0\% (8/8)} w 0,013\,s & 16,3\% (0/8) & 86,1\% (2/8) & 61,1\% (1/8) \\
@@ -661,20 +661,20 @@ Monoalfabetyczny (\(26!\)) & 500 & 3,8\% (0/8)  & 20,8\% (0/8) & \textbf{100,0\%
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.96\textwidth]{06_affine_vs_monoalphabetic.png}
-\caption{Weryfikacja narzędzi bazowych \texttt{lab1} (\texttt{exp5} vs.\ \texttt{exp1}). Panel~A: szyfrogramy afiniczne (model zagrożenia \texttt{lab1}). Panel~B: ogólne szyfrogramy monoalfabetyczne (model zagrożenia projektu).}
+\includegraphics[width=0.96\textwidth]{04_affine_vs_monoalphabetic.png}
+\caption{Weryfikacja metod bazowych (\texttt{exp3} vs.\ \texttt{exp1}). Panel~A: szyfrogramy afiniczne (model afiniczny). Panel~B: ogólne szyfrogramy monoalfabetyczne (model zagrożenia projektu).}
 \label{fig:affine}
 \end{figure}
 
-W swoim własnym modelu zagrożenia \texttt{lab1\_affine\_bf} osiąga bezbłędne \(100{,}0\%\) nawet dla \(25\)-znakowych tekstów w czasie poniżej \(0{,}01\,\text{s}\). Na dowolnej permutacji monoalfabetycznej załamuje się jednak do poziomu losowego zgadywania (\(2\text{--}5\%\)), co potwierdza konieczność stosowania przeszukiwania ewolucyjnego lub lokalnego.
+W swoim własnym modelu zagrożenia afiniczny BF osiąga bezbłędne \(100{,}0\%\) nawet dla \(25\)-znakowych tekstów w czasie poniżej \(0{,}01\,\text{s}\). Na dowolnej permutacji monoalfabetycznej załamuje się jednak do poziomu losowego zgadywania (\(2\text{--}5\%\)), co potwierdza konieczność stosowania przeszukiwania ewolucyjnego lub lokalnego.
 
 \subsection{Strategie krzyżowania: OX vs.\ PMX vs.\ sama mutacja}
 
-Aby uniknąć nasycenia wyników przy \(6\) restartach i realnie zmierzyć skuteczność pojedynczej próby, eksperyment \texttt{exp3\_crossover.csv} wykonano przy \textbf{\texttt{tries = 1}} na \(24\) sparowanych przebiegach (tabela~\ref{tab:crossover}, rys.~\ref{fig:crossover}).
+Aby uniknąć nasycenia wyników przy \(6\) restartach i realnie zmierzyć skuteczność pojedynczej próby, eksperyment \texttt{exp4\_crossover.csv} wykonano przy \textbf{\texttt{tries = 1}} na \(24\) sparowanych przebiegach (tabela~\ref{tab:crossover}, rys.~\ref{fig:crossover}).
 
 \begin{table}[htbp]
 \centering
-\caption{Porównanie operatorów krzyżowania w pojedynczej próbie (\texttt{exp3\_crossover.csv}, \texttt{tries=1}, \texttt{pop=300}, \texttt{gen=150}, 24 sparowane przebiegi).}
+\caption{Porównanie operatorów krzyżowania w pojedynczej próbie (\texttt{exp4\_crossover.csv}, \texttt{tries=1}, \texttt{pop=300}, \texttt{gen=150}, 24 sparowane przebiegi).}
 \label{tab:crossover}
 \small
 \begin{tabular}{@{}llrrrrr@{}}
@@ -698,8 +698,8 @@ Aby uniknąć nasycenia wyników przy \(6\) restartach i realnie zmierzyć skute
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.98\textwidth]{04_crossover_comparison.png}
-\caption{Porównanie OX, PMX i samej mutacji (\texttt{exp3}, \texttt{tries=1}, 24 przebiegi). Panel~A: odsetek rozwiązanych pojedynczych prób (\(>95\%\)). Panel~B: rozkład dokładności dla \(n=4, L=500\) (wyraźna bimodalność PMX). Panel~C: średnia krzywa zbieżności w kolejnych generacjach.}
+\includegraphics[width=0.98\textwidth]{05_crossover_comparison.png}
+\caption{Porównanie OX, PMX i samej mutacji (\texttt{exp4}, \texttt{tries=1}, 24 przebiegi). Panel~A: odsetek rozwiązanych pojedynczych prób (\(>95\%\)). Panel~B: rozkład dokładności dla \(n=4, L=500\) (wyraźna bimodalność PMX). Panel~C: średnia krzywa zbieżności w kolejnych generacjach.}
 \label{fig:crossover}
 \end{figure}
 
@@ -707,19 +707,19 @@ Sparowane bilanse wygranych / remisów / przegranych OX względem PMX wyniosły:
 
 \subsection{Przeszukiwanie hiperparametrów \texorpdfstring{\((L = 500, n = 4)\)}{(L = 500, n = 4)}}
 
-W eksperymencie \texttt{exp4\_hparams.csv} zbadano cztery osie strojenia (rys.~\ref{fig:hparams}). Serie 6a--6c uruchomiono z \texttt{tries=1} (\(20\) sparowanych przebiegów na ustawienie), szacując teoretyczne prawdopodobieństwo sukcesu dla 6 niezależnych prób wzorem \(p_6 = 1 - (1 - p)^6\).
+W eksperymencie \texttt{exp5\_hparams.csv} zbadano cztery osie strojenia (rys.~\ref{fig:hparams}). Serie 5a--5c uruchomiono z \texttt{tries=1} (\(20\) sparowanych przebiegów na ustawienie), szacując teoretyczne prawdopodobieństwo sukcesu dla 6 niezależnych prób wzorem \(p_6 = 1 - (1 - p)^6\).
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.98\textwidth]{05_hyperparameter_sweeps.png}
-\caption{Przeszukiwanie hiperparametrów przy \(L=500, n=4\) (\texttt{exp4}). Panel~A: proporcja \texttt{cxpb/mutpb} dla OX i PMX. Panel~B: siła mutacji \texttt{indpb}. Panel~C: rozmiar turnieju \texttt{tournament\_size}. Panel~D: alokacja stałego budżetu \(\approx 270\,000\) ewaluacji między populację, generacje i restarty.}
+\includegraphics[width=0.98\textwidth]{06_hyperparameter_sweeps.png}
+\caption{Przeszukiwanie hiperparametrów przy \(L=500, n=4\) (\texttt{exp5}). Panel~A: proporcja \texttt{cxpb/mutpb} dla OX i PMX. Panel~B: siła mutacji \texttt{indpb}. Panel~C: rozmiar turnieju \texttt{tournament\_size}. Panel~D: alokacja stałego budżetu \(\approx 270\,000\) ewaluacji między populację, generacje i restarty.}
 \label{fig:hparams}
 \end{figure}
 
 \begin{table}[htbp]
 \centering
-\caption{Wpływ proporcji krzyżowania i mutacji (\texttt{cxpb}, \texttt{mutpb = 1 - cxpb}; \texttt{tries=1}, 20 przebiegów) oraz siły mutacji \texttt{indpb} (\texttt{exp4a}--\texttt{exp4b}).}
-\label{tab:exp4ab}
+\caption{Wpływ proporcji krzyżowania i mutacji (\texttt{cxpb}, \texttt{mutpb = 1 - cxpb}; \texttt{tries=1}, 20 przebiegów) oraz siły mutacji \texttt{indpb} (\texttt{exp5a}--\texttt{exp5b}).}
+\label{tab:exp5ab}
 \scriptsize
 \begin{subtable}[t]{0.58\textwidth}
 \centering
@@ -766,8 +766,8 @@ PMX & 1,0 / 0,0 & 47,7\% & 53,0\% & 0/20 (0\%)   & 0,0\% \\
 
 \begin{table}[htbp]
 \centering
-\caption{Wpływ rozmiaru turnieju (\texttt{tries=1}, 20 przebiegów) oraz alokacji stałego budżetu \(\approx 270\,\text{tys.}\) ewaluacji (8 przebiegów) dla \(L=500, n=4\) (\texttt{exp4c}--\texttt{exp4d}).}
-\label{tab:exp4cd}
+\caption{Wpływ rozmiaru turnieju (\texttt{tries=1}, 20 przebiegów) oraz alokacji stałego budżetu \(\approx 270\,\text{tys.}\) ewaluacji (8 przebiegów) dla \(L=500, n=4\) (\texttt{exp5c}--\texttt{exp5d}).}
+\label{tab:exp5cd}
 \scriptsize
 \begin{subtable}[t]{0.44\textwidth}
 \centering
@@ -818,7 +818,7 @@ Co szczególnie cenne, wyniki empiryczne \textbf{obaliły dwie wstępne hipotezy
 
 \emph{Uwaga metodologiczna:} poniższe badanie wykonano \textbf{dodatkowo, po zakończeniu głównej serii benchmarkowej} (\texttt{exp1}--\texttt{exp5}), i zapisano w odrębnych plikach (\texttt{exp6\_followup\_tourn8.csv}, \texttt{exp6\_followup\_tourn8\_curves.json}, \texttt{07\_followup\_tourn8.png}) bez nadpisywania wyników głównych. Zastępuje ono wcześniejszy roboczy przebieg \texttt{t=10, 300\(\times\)300\(\times\)3} wykonany na zasilaniu bateryjnym.
 
-Motywacją był wynik serii \texttt{exp4c}: sprawdzono, czy podniesienie presji selekcyjnej do \textbf{\texttt{tournament\_size = 8}} przy zachowaniu \textbf{dokładnie domyślnego budżetu i liczby restartów} (\(300 \times 150 \times 6\), czyli \(271\,800\) ewaluacji) poprawi wyniki zarówno dla OX, jak i PMX na wszystkich sześciu długościach \(L=25\ldots 500\) (te same 8 sparowanych instancji co w \texttt{exp1}--\texttt{exp2}; łącznie 96 wierszy: 72 w początkowym przebiegu \(179{,}9\,\text{s}\) oraz 24 uzupełniające wiersze PMX dla \(L=25, 200, 300\) wykonane w \(51{,}6\,\text{s}\) na zasilaniu sieciowym). Wyniki zestawiono w tabelach~\ref{tab:exp6_main} i~\ref{tab:exp6_extra} oraz na rysunku~\ref{fig:followup}.
+Motywacją był wynik serii \texttt{exp5c}: sprawdzono, czy podniesienie presji selekcyjnej do \textbf{\texttt{tournament\_size = 8}} przy zachowaniu \textbf{dokładnie domyślnego budżetu i liczby restartów} (\(300 \times 150 \times 6\), czyli \(271\,800\) ewaluacji) poprawi wyniki zarówno dla OX, jak i PMX na wszystkich sześciu długościach \(L=25\ldots 500\) (te same 8 sparowanych instancji co w \texttt{exp1}--\texttt{exp2}; łącznie 96 wierszy: 72 w początkowym przebiegu \(179{,}9\,\text{s}\) oraz 24 uzupełniające wiersze PMX dla \(L=25, 200, 300\) wykonane w \(51{,}6\,\text{s}\) na zasilaniu sieciowym). Wyniki zestawiono w tabelach~\ref{tab:exp6_main} i~\ref{tab:exp6_extra} oraz na rysunku~\ref{fig:followup}.
 
 \begin{table}[htbp]
 \centering
@@ -887,7 +887,7 @@ Kluczowe wnioski z badania uzupełniającego:
 
 \subsection{Podsumowanie wyników}
 
-Zaimplementowany algorytm genetyczny w pełni \textbf{spełnia i przekracza} kryterium projektowe (\(>95\%\) dokładności na 500-znakowych szyfrogramach monoalfabetycznych na nieznanych wcześniej autorach). W konfiguracji domyślnej (\(n=4\), \(t=3\), OX, \(300\times 150\times 6\)) osiągnął średnio \(98{,}9\%\) (\(7/8\) rozwiązanych, mediana \(100{,}0\%\)), z trójgramami (\(n=3\)) uzyskał \textbf{\(100{,}0\%\) (\(8/8\))} przy ok.\ \(25\%\) krótszym czasie, a po podniesieniu rozmiaru turnieju do \textbf{\(t=8\)} osiągnął \textbf{\(100{,}0\%\) (\(8/8\))} dla obu operatorów (OX i PMX) oraz znacznie wyższą skuteczność przy \(L=150\) i \(L=300\). Narzędzia z laboratorium~1 pozostają skuteczne wyłącznie w swoim liniowym modelu (szyfr afiniczny: \(100\%\) nawet dla \(25\) znaków), lecz na pełnej przestrzeni \(26!\) osiągają zaledwie \(2\text{--}21\%\).
+Zaimplementowany algorytm genetyczny w pełni \textbf{spełnia i przekracza} kryterium projektowe (\(>95\%\) dokładności na 500-znakowych szyfrogramach monoalfabetycznych na nieznanych wcześniej autorach). W konfiguracji domyślnej (\(n=4\), \(t=3\), OX, \(300\times 150\times 6\)) osiągnął średnio \(98{,}9\%\) (\(7/8\) rozwiązanych, mediana \(100{,}0\%\)), z trójgramami (\(n=3\)) uzyskał \textbf{\(100{,}0\%\) (\(8/8\))} przy ok.\ \(25\%\) krótszym czasie, a po podniesieniu rozmiaru turnieju do \textbf{\(t=8\)} osiągnął \textbf{\(100{,}0\%\) (\(8/8\))} dla obu operatorów (OX i PMX) oraz znacznie wyższą skuteczność przy \(L=150\) i \(L=300\). Metody bazowe (naiwne przypisanie i afiniczny BF) pozostają skuteczne wyłącznie w swoim liniowym modelu (szyfr afiniczny: \(100\%\) nawet dla \(25\) znaków), lecz na pełnej przestrzeni \(26!\) osiągają zaledwie \(2\text{--}21\%\).
 
 \textbf{Rekomendowana konfiguracja GA:} \texttt{tournament\_size=8}, \texttt{cxpb=0,2}, \texttt{mutpb=0,8}, \texttt{indpb=1/26}, budżet \(300\times 150\times 6\), \(n=4\) (lub \(n=3\) dla szybszego działania przy \(L\ge 500\)). Przy \(L\ge 150\) bezpieczniejszym wyborem jest OX (niższa wariancja), natomiast przy krótkich tekstach (\(L=100\)) przewagę wykazuje PMX.
 

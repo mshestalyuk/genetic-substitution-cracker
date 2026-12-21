@@ -1,17 +1,17 @@
 """Generate matplotlib benchmark figures from data/benchmarks/*.csv and *.json.
 
 Figures saved to data/benchmarks/plots/:
-  1. 01_ngrams_and_baselines.png — n=1..4 GA vs hill-climb vs lab1 baselines at L=25/100/500
+  1. 01_ngrams_and_baselines.png — n=1..4 GA vs hill-climb vs simple baselines at L=25/100/500
                                    + per-generation convergence curves at L=500.
   2. 02_fitness_gap_diagnostics.png — best_fitness - true_fitness vs accuracy (separates
                                       search failure from model/identifiability failure).
   3. 03_length_sweep.png — accuracy & >95% solve rate & alphabet coverage across L=25..1000.
-  4. 04_crossover_comparison.png — OX vs PMX vs mutation-only (single-try solve rate,
-                                   accuracy distributions, and convergence curves).
-  5. 05_hyperparameter_sweeps.png — cxpb/mutpb (OX & PMX), swap_prob (indpb), tournament_size,
-                                    and fixed-budget (pop, gen, tries) allocation.
-  6. 06_affine_vs_monoalphabetic.png — lab1 affine brute-force & freq-rank vs GA/HC on
+  4. 04_affine_vs_monoalphabetic.png — affine brute-force & naive freq-rank vs GA/HC on
                                        affine-encrypted vs monoalphabetic ciphertexts.
+  5. 05_crossover_comparison.png — OX vs PMX vs mutation-only (single-try solve rate,
+                                   accuracy distributions, and convergence curves).
+  6. 06_hyperparameter_sweeps.png — cxpb/mutpb (OX & PMX), swap_prob (indpb), tournament_size,
+                                    and fixed-budget (pop, gen, tries) allocation.
 
 Usage:
     python3 plot_benchmarks.py
@@ -104,8 +104,8 @@ def plot_ngrams_and_baselines() -> None:
     # Panel A: Grouped bar chart of mean accuracy (with IQR/std error bars) across L=25,100,500
     ax_a = fig.add_subplot(gs[0, :])
     methods = [
-        ("lab1_freq_rank", "lab1 freq-rank", PALETTE["lab1_freq"]),
-        ("lab1_affine_bf", "lab1 affine BF", PALETTE["lab1_affine"]),
+        ("lab1_freq_rank", "Naive freq-rank", PALETTE["lab1_freq"]),
+        ("lab1_affine_bf", "Affine BF", PALETTE["lab1_affine"]),
         ("hill_climb_n4", "Hill climb (n=4)", PALETTE["hill_climb"]),
         ("ga_n1", "GA (n=1)", PALETTE["ga_n1"]),
         ("ga_n2", "GA (n=2)", PALETTE["ga_n2"]),
@@ -251,8 +251,8 @@ def plot_length_sweep() -> None:
         ("ga_n4", "GA (n=4, default)", PALETTE["ga_n4"], "o", "-"),
         ("ga_n3", "GA (n=3)", PALETTE["ga_n3"], "s", "-"),
         ("hill_climb_n4", "Hill climb (n=4)", PALETTE["hill_climb"], "^", "--"),
-        ("lab1_freq_rank", "lab1 freq-rank", PALETTE["lab1_freq"], "v", "-."),
-        ("lab1_affine_bf", "lab1 affine BF", PALETTE["lab1_affine"], "x", ":"),
+        ("lab1_freq_rank", "Naive freq-rank", PALETTE["lab1_freq"], "v", "-."),
+        ("lab1_affine_bf", "Affine BF", PALETTE["lab1_affine"], "x", ":"),
     ]
 
     # Panel A: Mean accuracy vs length
@@ -330,12 +330,12 @@ def plot_length_sweep() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Figure 4: Crossover comparison (OX vs PMX vs mutation-only)
+# Figure 5: Crossover comparison (OX vs PMX vs mutation-only)
 # ---------------------------------------------------------------------------
 
 def plot_crossover_comparison() -> None:
-    df = pd.read_csv(DATA_DIR / "exp3_crossover.csv")
-    curves = json.loads((DATA_DIR / "exp3_crossover_curves.json").read_text(encoding="utf-8"))
+    df = pd.read_csv(DATA_DIR / "exp4_crossover.csv")
+    curves = json.loads((DATA_DIR / "exp4_crossover_curves.json").read_text(encoding="utf-8"))
 
     fig = plt.figure(figsize=(14.5, 5.1), constrained_layout=True)
     gs = fig.add_gridspec(1, 3)
@@ -408,16 +408,16 @@ def plot_crossover_comparison() -> None:
     ax_c.legend(loc="lower right", fontsize=8)
 
     fig.suptitle("Crossover Strategy Comparison: OX vs. PMX vs. Mutation-Only (Single-Try, pop=300, gen=150)", fontsize=13, fontweight="bold")
-    fig.savefig(PLOT_DIR / "04_crossover_comparison.png")
+    fig.savefig(PLOT_DIR / "05_crossover_comparison.png")
     plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
-# Figure 5: Hyperparameter sweeps
+# Figure 6: Hyperparameter sweeps
 # ---------------------------------------------------------------------------
 
 def plot_hyperparameter_sweeps() -> None:
-    df = pd.read_csv(DATA_DIR / "exp4_hparams.csv")
+    df = pd.read_csv(DATA_DIR / "exp5_hparams.csv")
     fig, axes = plt.subplots(2, 2, figsize=(14, 9.2), constrained_layout=True)
 
     # Panel A: cxpb / mutpb balance for OX and PMX
@@ -526,22 +526,22 @@ def plot_hyperparameter_sweeps() -> None:
     ax.set_title("D. Fixed ~270k-Eval Budget Allocation (L=500, n=4, 8 runs)")
 
     fig.suptitle("Hyperparameter Sweeps on Monoalphabetic Substitution (L=500, n=4)", fontsize=13.5, fontweight="bold")
-    fig.savefig(PLOT_DIR / "05_hyperparameter_sweeps.png")
+    fig.savefig(PLOT_DIR / "06_hyperparameter_sweeps.png")
     plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
-# Figure 6: Affine cipher vs Monoalphabetic cipher (lab1 baseline comparison)
+# Figure 4: Affine cipher vs Monoalphabetic cipher (baseline comparison)
 # ---------------------------------------------------------------------------
 
 def plot_affine_vs_monoalphabetic() -> None:
     df_mono = pd.read_csv(DATA_DIR / "exp1_ngrams.csv")
-    df_aff = pd.read_csv(DATA_DIR / "exp5_affine_sanity.csv")
+    df_aff = pd.read_csv(DATA_DIR / "exp3_affine_sanity.csv")
 
     fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8), constrained_layout=True, sharey=True)
     methods = [
-        ("lab1_affine_bf", "lab1 affine BF (312 keys)", PALETTE["lab1_affine"]),
-        ("lab1_freq_rank", "lab1 freq-rank", PALETTE["lab1_freq"]),
+        ("lab1_affine_bf", "Affine BF (312 keys)", PALETTE["lab1_affine"]),
+        ("lab1_freq_rank", "Naive freq-rank", PALETTE["lab1_freq"]),
         ("hill_climb_n4", "Hill climb (n=4)", PALETTE["hill_climb"]),
         ("ga_n4", "GA (n=4, default)", PALETTE["ga_n4"]),
     ]
@@ -549,7 +549,7 @@ def plot_affine_vs_monoalphabetic() -> None:
     x = np.arange(len(lengths))
     w = 0.19
 
-    for ax, (data, title) in zip(axes, [(df_aff, "A. Affine-Encrypted Ciphertexts\n(312 possible keys — lab1's threat model)"), (df_mono, "B. General Monoalphabetic Ciphertexts\n(26! ≈ 4×10²⁶ keys — project's threat model)")]):
+    for ax, (data, title) in zip(axes, [(df_aff, "A. Affine-Encrypted Ciphertexts\n(312 possible keys — affine threat model)"), (df_mono, "B. General Monoalphabetic Ciphertexts\n(26! ≈ 4×10²⁶ keys — project's threat model)")]):
         for idx, (cfg, label, color) in enumerate(methods):
             means = [data[(data["config"] == cfg) & (data["length"] == L)]["accuracy"].mean() * 100 for L in lengths]
             stds = [data[(data["config"] == cfg) & (data["length"] == L)]["accuracy"].std() * 100 for L in lengths]
@@ -568,8 +568,8 @@ def plot_affine_vs_monoalphabetic() -> None:
 
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=5, fontsize=8.5)
-    fig.suptitle("Baseline Comparison: lab1 Affine/Frequency Tools vs. Hill Climbing vs. Genetic Algorithm", fontsize=13, fontweight="bold")
-    fig.savefig(PLOT_DIR / "06_affine_vs_monoalphabetic.png")
+    fig.suptitle("Baseline Comparison: Affine BF & Naive Freq-Rank vs. Hill Climbing vs. Genetic Algorithm", fontsize=13, fontweight="bold")
+    fig.savefig(PLOT_DIR / "04_affine_vs_monoalphabetic.png")
     plt.close(fig)
 
 
@@ -676,9 +676,9 @@ def main() -> None:
         ("exp1_ngrams.csv", plot_ngrams_and_baselines, "01_ngrams_and_baselines.png"),
         ("exp1_ngrams.csv", plot_fitness_gap_diagnostics, "02_fitness_gap_diagnostics.png"),
         ("exp2_lengths_extra.csv", plot_length_sweep, "03_length_sweep.png"),
-        ("exp3_crossover.csv", plot_crossover_comparison, "04_crossover_comparison.png"),
-        ("exp4_hparams.csv", plot_hyperparameter_sweeps, "05_hyperparameter_sweeps.png"),
-        ("exp5_affine_sanity.csv", plot_affine_vs_monoalphabetic, "06_affine_vs_monoalphabetic.png"),
+        ("exp3_affine_sanity.csv", plot_affine_vs_monoalphabetic, "04_affine_vs_monoalphabetic.png"),
+        ("exp4_crossover.csv", plot_crossover_comparison, "05_crossover_comparison.png"),
+        ("exp5_hparams.csv", plot_hyperparameter_sweeps, "06_hyperparameter_sweeps.png"),
         ("exp6_followup_tourn8.csv", plot_followup_tourn8, "07_followup_tourn8.png"),
     ]
     for required, fn, out_name in checks:
