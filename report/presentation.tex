@@ -1,0 +1,558 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\graphicspath{{figures/}}
+
+% Paleta spójna z wykresem (Okabe-Ito) + styl Metropolis
+\definecolor{gscdark}{RGB}{35,55,59}
+\definecolor{gscblue}{RGB}{0,114,178}
+\definecolor{gscamber}{RGB}{230,159,0}
+\definecolor{gscgreen}{RGB}{0,158,115}
+\definecolor{gscred}{RGB}{213,94,0}
+\definecolor{gscbg}{RGB}{250,251,252}
+\definecolor{gsclight}{RGB}{238,243,247}
+\definecolor{gscmuted}{RGB}{95,105,115}
+
+\usetheme[progressbar=frametitle,numbering=fraction,block=fill]{metropolis}
+\setbeamercolor{palette primary}{bg=gscdark,fg=white}
+\setbeamercolor{frametitle}{bg=gscdark,fg=white}
+\setbeamercolor{progress bar}{fg=gscamber,bg=gscdark!20}
+\setbeamercolor{background canvas}{bg=gscbg}
+\setbeamercolor{normal text}{fg=gscdark}
+\setbeamercolor{alerted text}{fg=gscred}
+\setbeamercolor{example text}{fg=gscgreen}
+\setbeamercolor{block title}{bg=gsclight,fg=gscblue}
+\setbeamercolor{block body}{bg=white,fg=gscdark}
+\setbeamercolor{block title example}{bg=gscgreen!14,fg=gscgreen!80!black}
+\setbeamercolor{block body example}{bg=white,fg=gscdark}
+\setbeamercolor{block title alerted}{bg=gscred!14,fg=gscred!85!black}
+\setbeamercolor{block body alerted}{bg=white,fg=gscdark}
+
+\setbeamertemplate{caption}[numbered]
+\setbeamerfont{footnote}{size=\tiny}
+\setlength{\emergencystretch}{1.6em}
+
+% Własna karta KPI
+\newcommand{\kpi}[3]{%
+  \begin{tikzpicture}
+    \node[draw=#1!45,fill=white,rounded corners=3pt,inner sep=5pt,text width=0.88\linewidth,minimum height=1.42cm,align=center,line width=0.9pt] {
+      {\large\bfseries\color{#1}#2}\\[2pt]
+      {\scriptsize\color{gscmuted}#3}
+    };
+  \end{tikzpicture}%
+}
+
+\title{Automatyczne Łamanie Szyfrów Podstawieniowych\\za Pomocą Algorytmu Genetycznego}
+\subtitle{Implementacja w DEAP, modele n-gramowe i badania empiryczne na polskich tekstach literackich}
+\author{Bartosz Sajecki \and Paweł Piechnik \and Maksymilian Shestalyuk}
+\institute{Politechnika Krakowska -- Wydział Informatyki i Matematyki\\Zaawansowane Techniki Kryptografii i Kryptoanalizy $\cdot$ Prowadząca: dr Agnieszka Jakóbik}
+\date{20 grudnia 2026 r.}
+
+\begin{document}
+
+% ============================================================================
+% 1. TYTUŁ
+% ============================================================================
+\begin{frame}[plain,noframenumbering]
+  \vspace{-1.0em}
+  \titlepage
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=south east,xshift=-0.95cm,yshift=1.15cm] at (current page.south east) {%
+      \includegraphics[width=2.0cm]{pk_logo.png}%
+    };
+  \end{tikzpicture}
+  \vspace{-3.2em}
+  \begin{center}
+    {\scriptsize\color{gscmuted}Projekt 5 $\cdot$ Atak wyłącznie na szyfrogram (COA) $\cdot$ Korpus: Wolne Lektury}
+  \end{center}
+\end{frame}
+
+% ============================================================================
+% 2. PROBLEM I MODEL ZAGROŻENIA
+% ============================================================================
+\begin{frame}{Problem i model zagrożenia (COA)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.53\textwidth}
+      \small\textbf{Cel:} automatyczne złamanie \textbf{monoalfabetycznego szyfru podstawieniowego} nad alfabetem \texttt{a--z} wyłącznie na podstawie szyfrogramu.
+      \vspace{0.35em}
+      \begin{itemize}\footnotesize
+        \item \textbf{Brak wycieku struktury:} przed szyfrowaniem usuwamy spacje, interpunkcję i wielkość liter; polskie znaki składamy (\texttt{ą\(\to\)a}, \texttt{ł\(\to\)l}, \ldots).
+        \item \textbf{Wiedza atakującego:} tylko szyfrogram, rodzina szyfru oraz korpus w tym samym języku (\emph{inni autorzy}).
+        \item \textbf{Metryka:} pozycyjna dokładność literowa odzyskanego tekstu (nie równość kluczy!).
+        \item \textbf{Kryterium sukcesu:} \(\mathbf{>95\%}\) dla \(L = 500\) znaków.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{table}
+        \centering
+        \scriptsize
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lcc@{}}
+          \toprule
+          \textbf{Cecha} & \textbf{Afiniczny (\texttt{lab1})} & \textbf{Monoalfabetyczny} \\
+          \midrule
+          Wzór & \((ax+b)\bmod 26\) & \(\pi \in S_{26}\) \\
+          Klucze & \(12\times 26 = \mathbf{312}\) & \(26! \approx \mathbf{4{,}03\times 10^{26}}\) \\
+          Brute force & milisekundy & \(>10^{10}\) lat (\(10^9\)/s) \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+      \vspace{0.1em}
+      \kpi{gscblue}{\(>95\%\) przy \(L=500\)}{kryterium projektowe (czytelna wiadomość)}
+      \vspace{0.25em}
+      \kpi{gscmuted}{\(\approx 3{,}8\%\)}{oczekiwana dokładność losowego klucza}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 3. DLACZEGO GA + MODELE BAZOWE
+% ============================================================================
+\begin{frame}{Dlaczego algorytm genetyczny? Grupa kontrolna}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \begin{block}{\small Charakterystyka krajobrazu}
+        \begin{itemize}\footnotesize
+          \item Przestrzeń permutacji \(S_{26}\) -- dyskretna, brak gradientu.
+          \item Z dala od optimum: prawie płaska \textbf{„podłoga”} (nieznane n-gramy).
+          \item Blisko optimum: strome zbocze z \textbf{optimami lokalnymi}.
+          \item GA przeszukuje równolegle wiele obszarów i rekombinuje częściowe klucze bez naprawy.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{exampleblock}{\small Trzy porównane algorytmy bazowe}
+        \begin{enumerate}\footnotesize
+          \item \textbf{\texttt{lab1\_freq\_rank}} -- analiza częstości liter (\texttt{lab1.count\_letters}), dopasowanie rangowe.
+          \item \textbf{\texttt{lab1\_affine\_bf}} -- brute force po 312 kluczach afinicznych (poprawka \texttt{+97}).
+          \item \textbf{\texttt{hill\_climb}} -- wielostartowy \emph{swap hill climbing}, \textbf{budżet 271\,800 ewaluacji}.
+        \end{enumerate}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+  \vspace{0.25em}
+  \begin{center}
+    \scriptsize
+    \begin{tabular}{@{}lll@{}}
+      \toprule
+      \textbf{Cecha} & \textbf{\texttt{hill\_climb}} & \textbf{Algorytm genetyczny (\texttt{DEAP})} \\
+      \midrule
+      Stan aktywny & 1 klucz na restart & populacja \(\mu=300\) kluczy \\
+      Ruch / wymiana & zamiana pary; brak wymiany & OX/PMX + mutacja; rekombinacja między kluczami \\
+      Optima lokalne & tylko losowy restart & populacja + selekcja turniejowa + restarty \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+\end{frame}
+
+% ============================================================================
+% 4. KODOWANIE KLUCZA I MODEL N-GRAMOWY
+% ============================================================================
+\begin{frame}{Kodowanie klucza i funkcja przystosowania (n-gramy)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}
+      \begin{block}{\small Reprezentacja permutacyjna}
+        \footnotesize Osobnik = lista 26 liczb (\texttt{0..25}) w \textbf{kierunku deszyfrującym}:
+        \[\texttt{key}[j] = i \iff \Sigma[j] \mapsto \Sigma[i]\]
+        \begin{itemize}
+          \item Brak odwracania klucza podczas oceny (\texttt{str.translate}).
+          \item \textbf{Klucze równoważne:} przy \(L=500\) brakuje śr.\ \(3{,}5\) liter \(\Rightarrow\) ok.\ \(24\) identyczne klucze (neutralne plateau).
+          \item Stąd oceniamy tekst, nie równość kluczy.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \begin{block}{\small Ocena n-gramowa (\texttt{ngram.py})}
+        \footnotesize Nakładające się okna (\(L - n + 1\), np.\ \textbf{497} dla \(L=500, n=4\)):
+        \begin{align*}
+          F(k) &= \textstyle\sum_{t=1}^{L-n+1} \ell(p'_{t:t+n}) \\[-2pt]
+          \ell(g) &= \begin{cases}\log_{10}(C(g)/T) & C(g)>0 \\ \log_{10}(0{,}01/T) & \text{brak}\end{cases}
+        \end{align*}
+        \begin{itemize}
+          \item Logarytmy zapobiegają niedomiarowi (\(\sim 10^{-1000}\)).
+          \item Wynik ujemny, \textbf{wyższy = lepszy} (\texttt{weights=(1.0,)}).
+          \item \textbf{\(n=1\):} równoważne \texttt{lab1\_freq\_rank} (nierówność o ciągach jednomonotonicznych).
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 5. OPERATORY OX, PMX I MUTACJA
+% ============================================================================
+\begin{frame}{Operatory bezpieczne dla permutacji: OX, PMX i mutacja}
+  \begin{table}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{4pt}
+    \renewcommand{\arraystretch}{1.22}
+    \begin{tabular}{@{}l*{8}{c}l@{}}
+      \toprule
+      \textbf{Wektor} & 0 & 1 & \textbf{2} & \textbf{3} & \textbf{4} & 5 & 6 & 7 & \textbf{Mechanizm} \\
+      \midrule
+      Rodzic \(P_1\) & 3 & 6 & \colorbox{gscblue!22}{1} & \colorbox{gscblue!22}{4} & \colorbox{gscblue!22}{0} & 7 & 2 & 5 & kopiowane okno \([2,5)\) \\
+      Rodzic \(P_2\) & 7 & 2 & \colorbox{gscamber!28}{4} & \colorbox{gscamber!28}{0} & \colorbox{gscamber!28}{5} & 1 & 6 & 3 & źródło reszty genów \\
+      \midrule
+      \textbf{OX} (\texttt{cxOrdered}) & 2 & 5 & \colorbox{gscblue!22}{1} & \colorbox{gscblue!22}{4} & \colorbox{gscblue!22}{0} & 6 & 3 & 7 & względna kolejność z \(P_2\) \\
+      \textbf{PMX} (\texttt{cxPartialyMatched}) & 7 & 2 & \colorbox{gscblue!22}{1} & \colorbox{gscblue!22}{4} & \colorbox{gscblue!22}{0} & 5 & 6 & 3 & pozycje absolutne (\(1\!\to\!4\!\to\!0\!\to\!5\)) \\
+      \bottomrule
+    \end{tabular}
+  \end{table}
+  \vspace{0.3em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{block}{\small Selekcja turniejowa}
+        \scriptsize Losuje \(k\) osobników ze zwracaniem, wybiera najlepszego. Niezależna od skali wartości fitness. Nieelitarna \(\Rightarrow\) wsparta przez \texttt{HallOfFame(1)}.
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{\small OX vs.\ PMX (\texttt{cxpb=0,2})}
+        \scriptsize \textbf{OX} (domyślny): stabilny, zachowuje kolejność. \textbf{PMX}: zachowuje pary \emph{szyfr\(\to\)jawny} -- szybszy start, ale większa bimodalność.
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{\small Mutacja zamianą (\texttt{mutpb=0,8})}
+        \scriptsize \texttt{mutShuffleIndexes(indpb=1/26)}: śr.\ 1 zamiana pary, ok.\ 36\% szansy na brak zmiany -- celowo \emph{lokalny} ruch.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 6. PĘTLA (mu + lambda) I RESTARTY
+% ============================================================================
+\begin{frame}{Pętla ewolucyjna \((\mu + \lambda)\) i mechanizm restartów}
+  \begin{center}
+    \begin{tikzpicture}[
+      box/.style={draw=gscblue,fill=white,rounded corners=3pt,minimum width=2.45cm,minimum height=0.72cm,align=center,font=\scriptsize,line width=0.8pt},
+      hi/.style={draw=gscamber!90!black,fill=gscamber!14,rounded corners=3pt,minimum width=2.7cm,minimum height=0.72cm,align=center,font=\scriptsize,line width=0.9pt},
+      arr/.style={-{Stealth[length=2.1mm]},thick,color=gscdark}
+    ]
+      \node[box] (pop) {\textbf{Populacja \(P\)}\\ \(\mu = 300\) kluczy};
+      \node[box,right=0.75cm of pop] (var) {\textbf{\texttt{varOr}}\\20\% OX/PMX\\80\% mutacja};
+      \node[box,right=0.75cm of var] (off) {\textbf{Potomkowie \(O\)}\\ \(\lambda = 300\), ocena};
+      \node[hi,right=0.75cm of off] (sel) {\textbf{Selekcja \(P \cup O\)}\\600 \(\to\) 300\\turniej \(k=3\) (\(8\))};
+      \node[box,below=0.42cm of sel,draw=gscgreen,fill=gscgreen!10] (hof) {\textbf{\texttt{HallOfFame(1)}}\\globalnie najlepszy klucz};
+
+      \draw[arr] (pop) -- (var);
+      \draw[arr] (var) -- (off);
+      \draw[arr] (off) -- (sel);
+      \draw[arr] (sel) -- (hof);
+      \draw[arr] (sel.north) -- ++(0,0.35) -| (pop.north) node[pos=0.25,above,font=\scriptsize\color{gscmuted}] {150 generacji};
+    \end{tikzpicture}
+  \end{center}
+  \vspace{0.1em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{Ważna subtelność \texttt{DEAP varOr}}
+        Rodzice do krzyżowania i mutacji losowani są \textbf{jednostajnie}, nie według fitness! Funkcja celu działa wyłącznie przy wyborze ocalałych z \(P \cup O\).
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Dlaczego \((\mu+\lambda)\) i 6 restartów?}
+        \texttt{eaSimple} grzązł na ok.\ 30\%. Znak „\(+\)” chroni dobre klucze. Koszt całkowity:
+        \[6 \times (300 + 150 \times 300) = \mathbf{271\,800\text{ ewaluacji}}\]
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 7. ARCHITEKTURA, KORPUS I ŚRODOWISKO
+% ============================================================================
+\begin{frame}{Implementacja, korpus (Wolne Lektury) i środowisko}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.53\textwidth}
+      \begin{center}
+        \begin{tikzpicture}[
+          box/.style={draw=gscblue,rounded corners=2pt,fill=white,minimum width=1.95cm,minimum height=0.6cm,align=center,font=\tiny\ttfamily,line width=0.7pt},
+          bench/.style={draw=gscgreen,rounded corners=2pt,fill=gscgreen!10,minimum width=2.05cm,minimum height=0.6cm,align=center,font=\tiny\ttfamily,line width=0.7pt},
+          ext/.style={draw=gscmuted,dashed,rounded corners=2pt,fill=white,minimum width=1.95cm,minimum height=0.6cm,align=center,font=\tiny\ttfamily},
+          arr/.style={-{Stealth[length=1.7mm]},semithick,color=gscblue},
+          barr/.style={-{Stealth[length=1.7mm]},semithick,color=gscgreen,dashed}
+        ]
+          \node[box] (main) {main.py};
+          \node[box,right=0.35cm of main] (ga) {genetic\_alg.py};
+          \node[box,right=0.35cm of ga] (ngram) {ngram.py};
+          \node[box,below=0.55cm of main] (cipher) {cipher.py};
+          \node[bench,below=0.55cm of ga] (bsuite) {benchmark\_suite};
+          \node[box,below=0.55cm of ngram] (corpus) {corpus.py};
+          \node[ext,below=0.45cm of bsuite] (lab1) {lab1/main.py};
+          \node[bench,right=0.35cm of lab1] (plot) {plot\_benchmarks};
+
+          \draw[arr] (main) -- (ga);
+          \draw[arr] (ga) -- (ngram);
+          \draw[arr] (ngram) -- (corpus);
+          \draw[arr] (main) -- (cipher);
+          \draw[barr] (bsuite) -- (ga);
+          \draw[barr] (bsuite) -- (cipher);
+          \draw[barr] (bsuite) -- (ngram);
+          \draw[barr] (bsuite) -- (lab1);
+          \draw[barr] (bsuite.south east) -- (plot.north west);
+        \end{tikzpicture}
+      \end{center}
+      \vspace{0.2em}
+      \scriptsize
+      \begin{itemize}
+        \item \textbf{Podział rozłączny względem autorów:}
+          \begin{itemize}
+            \scriptsize
+            \item \emph{Train} (4 książki, \textbf{2\,510\,013 liter}): Mickiewicz, Prus, Sienkiewicz.
+            \item \emph{Test} (2 książki, \textbf{762\,500 liter}): Żeromski, Reymont.
+          \end{itemize}
+        \item \textbf{29 testów jednostkowych} offline (\texttt{tests/sample\_text.py}).
+        \item Zewn.\ \texttt{lab1/main.py}: poprawione brakujące \texttt{+97} w obudowie testowej.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \textbf{\scriptsize Modele n-gramowe (train)}
+      \begin{table}
+        \centering\scriptsize
+        \begin{tabular}{@{}lrr@{}}
+          \toprule
+          \textbf{Rząd} & \textbf{Unikalne} & \textbf{Pokrycie \(26^n\)} \\
+          \midrule
+          \(n=1\) & 26 & 100,0\% \\
+          \(n=2\) & 590 & 87,3\% \\
+          \(n=3\) & 8\,567 & 48,7\% \\
+          \(n=4\) & 76\,135 & 16,7\% \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+      \vspace{0.25em}
+      \textbf{\scriptsize Środowisko benchmarków}
+      \begin{itemize}\scriptsize
+        \item Ryzen 7 4800H (8r/16w), 15\,GiB RAM, \textbf{CPU-only} (GPU nieużywane).
+        \item Python 3.14.3, \texttt{deap 1.4.4}, \texttt{MASTER\_SEED=42}.
+        \item Sparowane instancje, 12 procesów \texttt{fork}.
+        \item Główna seria (\texttt{exp1--5}): 1\,286 zadań, 1\,501,5\,s; dod.\ \texttt{exp6}: zasilanie sieciowe.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 8. EXP 1: N-GRAMY VS BAZY
+% ============================================================================
+\begin{frame}{Exp 1: Rząd modelu n-gramowego vs.\ metody bazowe}
+  \begin{center}
+    \includegraphics[width=0.90\textwidth,height=0.58\textheight,keepaspectratio]{01_ngrams_and_baselines.png}
+  \end{center}
+  \vspace{-0.4em}
+  \begin{itemize}\scriptsize
+    \item \textbf{\(n=1\)} pokrywa się z \texttt{lab1\_freq\_rank} (\(\sim\)19--21\%, 0/8). \textbf{\(n=3\): 100,0\% (8/8)}, ok.\ 25\% szybszy niż \(n=4\).
+    \item \textbf{Bimodalność domyślnego \texttt{ga\_n4} (\(L=500\)):} średnia \textbf{98,9\% (7/8, med.\ 100\%)} = \(7\times 100\%\) + \texttt{run\_id=5} utknięty na \textbf{91,4\%} (43 błędne litery, \texttt{gap=-140,83}).
+    \item \textbf{Równy budżet:} \texttt{hill\_climb} wygrywa z domyślnym GA dla każdego \(L \ge 75\) (100\% już od \(n=2\) przy \(L=500\); 79,5\% vs.\ 47,3\% przy \(L=100\)).
+  \end{itemize}
+\end{frame}
+
+% ============================================================================
+% 9. EXP 1: DIAGNOSTYKA FITNESS GAP
+% ============================================================================
+\begin{frame}{Diagnostyka błędów: model czy przeszukiwanie?}
+  \begin{center}
+    \includegraphics[width=0.96\textwidth,height=0.51\textheight,keepaspectratio]{02_fitness_gap_diagnostics.png}
+  \end{center}
+  \vspace{-0.2em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \begin{alertblock}{\scriptsize \(L = 25\) -- błąd modelu}
+        \scriptsize 7--8/8 przebiegów ma \(\texttt{gap} > 0\): model preferuje błędny klucz. Brak identyfikowalności.
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{\scriptsize \(L = 100\) -- strefa przejściowa}
+        \scriptsize Dla \(n=4\) tylko 1/8 ma \(\texttt{gap} > 0\). Słaby wynik GA (47,3\%) to głównie \textbf{porażka przeszukiwania} (HC: 79,5\%).
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{exampleblock}{\scriptsize \(L = 500\) -- czysty search}
+        \scriptsize \textbf{0/8} przebiegów ma \(\texttt{gap} > 0\) dla \(n=2,3,4\). Każda pomyłka to niedokonwergowanie.
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 10. EXP 2: DŁUGOŚĆ SZYFROGRAMU
+% ============================================================================
+\begin{frame}{Exp 2: Wpływ długości szyfrogramu (\(L = 25\text{--}1000\))}
+  \begin{center}
+    \includegraphics[width=0.97\textwidth,height=0.52\textheight,keepaspectratio]{03_length_sweep.png}
+  \end{center}
+  \vspace{-0.3em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \scriptsize
+      \textbf{Minimalna długość dla \(>95\%\):}
+      \begin{itemize}
+        \item \texttt{hill\_climb\_n4}: \textbf{\(\sim\)150 znaków} (99,8\%, 8/8)
+        \item \texttt{ga\_n4} (domyślny): \textbf{\(\sim\)200 znaków} (98,1\%, 7/8)
+        \item \texttt{ga\_n3}: \textbf{\(\sim\)300 znaków} (98,4\%, 7/8)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \scriptsize
+      \textbf{Czy progi 25 / 100 / 500 są sensowne?}
+      \begin{itemize}
+        \item \textbf{25:} za krótkie (\(\sim 13{,}3/26\) liter).
+        \item \textbf{100:} świetna strefa przejściowa (\(\sim 20{,}8/26\)).
+        \item \textbf{500:} dobre kryterium, ale nasycone do strojenia.
+        \item \textbf{Lepsza trójka:} \alert{75 / 150 / 500} lub \alert{100 / 200 / 500}.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 11. EXP 5: AFINICZNY VS MONOALFABETYCZNY
+% ============================================================================
+\begin{frame}{Exp 5: Kontrola -- szyfr afiniczny vs.\ monoalfabetyczny}
+  \begin{center}
+    \includegraphics[width=0.96\textwidth,height=0.57\textheight,keepaspectratio]{06_affine_vs_monoalphabetic.png}
+  \end{center}
+  \vspace{-0.2em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{\scriptsize Szyfr afiniczny (312 kluczy)}
+        \scriptsize \texttt{lab1\_affine\_bf} osiąga \textbf{100,0\% (8/8)} nawet dla \textbf{25 znaków} w 0,007\,s -- obudowa działa idealnie.
+      \end{exampleblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{alertblock}{\scriptsize Szyfr monoalfabetyczny (\(26!\))}
+        \scriptsize \texttt{lab1\_affine\_bf} spada do \textbf{2--5\%} (poziom losowy). Konieczne jest przeszukiwanie ewolucyjne lub lokalne.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 12. EXP 3: OX VS PMX VS MUT-ONLY
+% ============================================================================
+\begin{frame}{Exp 3: Krzyżowanie OX vs.\ PMX vs.\ sama mutacja (\texttt{tries=1})}
+  \begin{center}
+    \includegraphics[width=0.97\textwidth,height=0.60\textheight,keepaspectratio]{04_crossover_comparison.png}
+  \end{center}
+  \vspace{-0.3em}
+  \begin{itemize}\scriptsize
+    \item \textbf{Krzyżowanie realnie pomaga (24 sparowane próby, \texttt{L=500}):} podnosi skuteczność pojedynczej próby z \textbf{50\%\(\to\)67--75\%} (\(n=4\)) oraz \textbf{38\%\(\to\)71\%} (\(n=3\)).
+    \item \textbf{Kompromis PMX vs.\ OX:} PMX szybciej startuje i częściej kończy na 100\% (18/24 vs.\ 16/24), ale przy utknięciu spada drastycznie (1--32\%, \texttt{std=38,6\%}). OX jest gładszy (\texttt{std=23,1\%}) i w generacji 150 nadal rośnie.
+    \item Przy \(L=100\) pojedyncza próba rzadko wystarcza (4--8\%) -- kluczowe są restarty.
+  \end{itemize}
+\end{frame}
+
+% ============================================================================
+% 13. EXP 4: STROJENIE HIPERPARAMETRÓW
+% ============================================================================
+\begin{frame}{Exp 4: Strojenie hiperparametrów (\(L=500, n=4\))}
+  \begin{center}
+    \includegraphics[width=0.90\textwidth,height=0.57\textheight,keepaspectratio]{05_hyperparameter_sweeps.png}
+  \end{center}
+  \vspace{-0.3em}
+  \begin{itemize}\scriptsize
+    \item \textbf{Ostre optima:} \texttt{cxpb=0,2 / mutpb=0,8} i \texttt{indpb=1/26}; wyłączenie mutacji lub \texttt{indpb\(\ge\)4/26} \(\Rightarrow\) \alert{0/20 rozwiązanych}.
+    \item \textbf{Obalona hipoteza 1 (\texttt{tournsize}):} presja selekcyjna nie szkodziła -- sukces rósł monotonicznie od \textbf{0\% (\(t=2\))} do \textbf{90\% (\(t=10\))} (bo \texttt{varOr} losuje rodziców jednostajnie).
+    \item \textbf{Obalona hipoteza 2 (budżet 270k):} 150 generacji było niedozbieżne dla \(t=3\). Dłuższe próby (\(300\times 300\times 3\), \(300\times 900\times 1\), \(150\times 300\times 6\)) dały \textbf{8/8 (100\%)}; krótkie (50/75 gen.) \alert{0/8}.
+  \end{itemize}
+\end{frame}
+
+% ============================================================================
+% 14. EXP 6: BADANIE UZUPEŁNIAJĄCE (t=8)
+% ============================================================================
+\begin{frame}{Badanie uzupełniające (Exp 6): \texttt{tournament\_size=8}, \(300\times 150\times 6\)}
+  {\tiny\color{gscmuted}\emph{Dodatkowy eksperyment wykonany po głównej serii benchmarkowej (zasilanie sieciowe, 96 wierszy, te same 8 sparowanych instancji).}}
+  \begin{center}
+    \includegraphics[width=0.97\textwidth,height=0.47\textheight,keepaspectratio]{07_followup_tourn8.png}
+  \end{center}
+  \vspace{-0.35em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.56\textwidth}
+      \begin{table}
+        \centering\tiny
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}rllll@{}}
+          \toprule
+          \(L\) & \textbf{Dom.\ (\(t=3\))} & \textbf{OX (\(t=8\))} & \textbf{PMX (\(t=8\))} & \textbf{HC (\(n=4\))} \\
+          \midrule
+          100 & 47,2\% (0/8) & 41,0\% (0/8) & \textbf{58,4\% (1/8)} & \textbf{79,5\% (3/8)} \\
+          150 & 65,2\% (2/8) & \textbf{90,7\% (7/8)} & 69,6\% (4/8) & \textbf{99,8\% (8/8)} \\
+          200 & 98,1\% (7/8) & 93,5\% (5/8) & 91,2\% (7/8) & \textbf{100,0\% (8/8)} \\
+          300 & 98,7\% (6/8) & \textbf{100,0\% (8/8)} & 90,1\% (7/8) & \textbf{100,0\% (8/8)} \\
+          500 & 98,9\% (7/8) & \textbf{100,0\% (8/8)} & \textbf{100,0\% (8/8)} & \textbf{100,0\% (8/8)} \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+    \begin{column}{0.41\textwidth}
+      \begin{itemize}\scriptsize
+        \item Ten sam czas przy \(L=500\): \textbf{48,4\,s} vs.\ 49,2\,s.
+        \item \textbf{\(L=150\):} skok \textbf{+25,5 p.p.} (W/T/L \textbf{6/0/2}).
+        \item \textbf{\(L=500\):} OX \textbf{70,8\%} i PMX \textbf{64,6\%} sukcesu na próbę (vs.\ 50,0\% dom.).
+        \item Outlier PMX (\texttt{run\_id=5}): 29,5\% (\(L=200\)), 20,7\% (\(L=300\)) przy medianie 100\%.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 15. WNIOSKI, OGRANICZENIA I DALSZE PRACE
+% ============================================================================
+\begin{frame}{Wnioski, ograniczenia i dalsze prace}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}
+      \kpi{gscgreen}{100\% (8/8)}{GA \(n=3\) oraz GA \(n=4,\ t=8\)\\przy \(L=500\) (cel: \(>95\%\))}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \kpi{gscblue}{\(t=8,\ 300\times 150\times 6\)}{rekomendowana konfiguracja GA\\(\texttt{cxpb=0,2}, \texttt{indpb=1/26})}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \kpi{gscred}{HC > GA}{równy budżet: przewaga dla\\\(L = 100\text{--}200\)}
+    \end{column}
+  \end{columns}
+  \vspace{0.7em}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{\small Główne ograniczenia}
+        \begin{itemize}\scriptsize
+          \item Tylko szyfr monoalfabetyczny bez spacji i interpunkcji.
+          \item Zwijanie polskich diakrytyków (\texttt{ó/u}, \texttt{ż/ź/z}) i stała podłoga bez \emph{back-offu}.
+          \item Mała próba (\(n=8\)) -- szerokie przedziały ufności dla \(L=100\text{--}200\).
+          \item Jednowątkowy \texttt{crack()} i zahardkodowane parametry.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{\small Kierunki dalszych prac}
+        \begin{enumerate}\scriptsize
+          \item Wystawienie \texttt{crossover}, \texttt{cxpb/mutpb}, \texttt{tournament\_size} w CLI i zmiana domyślnego \(t: 3 \to 8\).
+          \item \textbf{Hybryda memetyczna:} globalny GA + lokalny \emph{swap hill climbing}.
+          \item Wygładzanie (Katz back-off) i testy na języku angielskim (Project Gutenberg).
+          \item Równoległość oraz \emph{delta-scoring} (przeliczanie tylko dotkniętych n-gramów).
+        \end{enumerate}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ============================================================================
+% 16. KONIEC
+% ============================================================================
+{\setbeamercolor{background canvas}{bg=gscdark}
+\begin{frame}[plain]
+  \centering
+  {\Huge\bfseries\color{white}Dziękujemy za uwagę.\par}
+\end{frame}
+}
+
+\end{document}

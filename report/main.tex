@@ -1,0 +1,911 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage[margin=2.2cm,top=2.4cm,bottom=2.4cm,headheight=24pt]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage[expansion=false]{microtype}
+\usepackage{url}
+\usepackage[hidelinks,unicode]{hyperref}
+
+\graphicspath{{figures/}}
+
+\definecolor{accent}{RGB}{0,114,178}
+\definecolor{accentwarm}{RGB}{230,159,0}
+\definecolor{accentgreen}{RGB}{0,158,115}
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codeframe}{RGB}{208,215,222}
+\definecolor{muted}{RGB}{95,105,115}
+
+\lstdefinestyle{pseudocode}{
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{accent}\bfseries,
+  commentstyle=\color{muted}\itshape,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=0.8em,
+  belowskip=0.8em,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+}
+
+\lstdefinestyle{bashstyle}{
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  basicstyle=\ttfamily\footnotesize,
+  commentstyle=\color{muted}\itshape,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=0.6em,
+  belowskip=0.6em,
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{muted}Kryptoanaliza szyfrów podstawieniowych (GA)}
+\fancyhead[R]{\footnotesize\color{muted}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{codeframe}\leaders\hrule height \headrulewidth\hfill}}
+
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.8em}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+
+\begin{document}
+
+% ============================================================================
+% STRONA TYTUŁOWA
+% ============================================================================
+\begin{titlepage}
+\hypersetup{pageanchor=false}
+\thispagestyle{empty}
+\centering
+
+\vspace*{0.6cm}
+\includegraphics[width=3.6cm]{pk_logo.png}\par
+
+\vspace{0.6cm}
+{\Large\bfseries Politechnika Krakowska\par}
+\vspace{0.2cm}
+{\large Wydział Informatyki i Matematyki\par}
+
+\vspace{1.5cm}
+{\normalsize\textsc{Przedmiot: Zaawansowane Techniki Kryptografii i Kryptoanalizy}\par}
+\vspace{0.6cm}
+\rule{\textwidth}{1.2pt}\par
+\vspace{0.6cm}
+{\LARGE\bfseries Automatyczne Łamanie Szyfrów Podstawieniowych za Pomocą Algorytmu Genetycznego\par}
+\vspace{0.4cm}
+{\large\color{muted}Implementacja w bibliotece DEAP, ocena jakości oparta na modelach n-gramowych oraz badania empiryczne na polskich tekstach literackich\par}
+\vspace{0.6cm}
+\rule{\textwidth}{1.2pt}\par
+
+\vspace{1.5cm}
+{\large\textbf{Autorzy:}\par}
+\vspace{0.4cm}
+\begin{tabular}{c}
+  Bartosz Sajecki \\[0.2cm]
+  Paweł Piechnik \\[0.2cm]
+  Maksymilian Shestalyuk \\
+\end{tabular}
+
+\vfill
+{\normalsize Prowadząca: dr Agnieszka Jakóbik\par}
+\vspace{0.5cm}
+{\normalsize 20 grudnia 2026 r.\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ============================================================================
+% STRESZCZENIE I SPIS TREŚCI
+% ============================================================================
+\begin{abstract}\small
+\noindent
+Niniejsze sprawozdanie przedstawia projekt, implementację oraz szczegółową ewaluację empiryczną zautomatyzowanego ataku wyłącznie na szyfrogram (ang.\ \emph{Ciphertext-Only Attack}, COA) wymierzonego w klasyczny monoalfabetyczny szyfr podstawieniowy nad 26-literowym alfabetem \texttt{a--z}. Wobec nierealistycznej złożoności ataku bruteforce (\(26! \approx 4{,}03 \times 10^{26}\) kluczy) problem sformułowano jako kombinatoryczną optymalizację permutacji sterowaną statystycznym modelem języka opartym na nakładających się n-gramach znakowych. Algorytm genetyczny (GA) zaimplementowano w bibliotece \texttt{DEAP} z użyciem pętli \((\mu + \lambda)\), operatorów bezpiecznych dla permutacji (krzyżowanie OX/PMX, mutacja zamianą) oraz niezależnych restartów.
+
+System przetestowano na polskim korpusie literackim z biblioteki Wolne Lektury w podziale rozłącznym względem autorów (\(2\,510\,013\) liter treningowych i \(762\,500\) testowych). W sparowanych eksperymentach porównano n-gramy rzędu \(n = 1\ldots 4\) z narzędziami łamiącymi szyfr afiniczny (dopasowanie częstotliwości liter oraz bruteforce \(312\) kluczy szyfru afinicznego) i algorytmem \emph{hill climbing} o identycznym budżecie \(271\,800\) ewaluacji. Domyślny GA (\(n=4\), \(300 \times 150 \times 6\), \texttt{tournament\_size=3}) spełnił kryterium projektowe \(>95\%\) dokładności na szyfrogramach 500-znakowych, osiągając średnio \(98{,}9\%\) (\(7/8\) rozwiązanych, mediana \(100{,}0\%\)), a wariant z \(n=3\) uzyskał \(100{,}0\%\) (\(8/8\)). Przeprowadzone strojenie oraz eksperyment uzupełniający wykazały, że podniesienie presji selekcyjnej do \texttt{tournament\_size=8} przy zachowaniu budżetu \(300 \times 150 \times 6\) wyraźnie poprawia skuteczność w strefie przejściowej (\(L=150\): wzrost z \(65{,}2\%\) do \(90{,}7\%\), \(7/8\) rozwiązanych) i zapewnia \(100{,}0\%\) (\(8/8\)) zarówno dla OX, jak i PMX przy \(L=500\). Jednocześnie równoważny budżetowo \emph{hill climbing} nadal przewyższał czysty GA dla \(L=100\text{--}200\), co wskazuje na zasadność przyszłej hybrydy złożonej z szukania ogólnego GA a następnie dokładniejszej ekspertyzy przy pomocy \emph{hill climbing}.
+\end{abstract}
+
+\vspace{-0.4cm}
+{\footnotesize
+\setlength{\parskip}{0.08em}
+\tableofcontents
+}
+\newpage
+
+% ============================================================================
+% 1. ŚRODOWISKO SPRZĘTOWE I PROGRAMOWE
+% ============================================================================
+\section{Środowisko sprzętowe i programowe}
+
+Wszystkie czasy wykonania oraz wyniki eksperymentów przedstawione w dalszej części sprawozdania uzyskano na pojedynczej maszynie roboczej w w pełni odtwarzalnym środowisku Python. W celu zapewnienia rzetelności i audytowalności pomiarów parametry sprzętu oraz wersji bibliotek zestawiono w tabeli~\ref{tab:environment}.
+
+\begin{table}[htbp]
+\centering
+\caption{Specyfikacja środowiska sprzętowego i programowego użytego do przeprowadzenia benchmarków.}
+\label{tab:environment}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Parametr} & \textbf{Wartość} \\
+\midrule
+System operacyjny / jądro & Manjaro Linux (\texttt{Linux 6.12.77-1-MANJARO x86\_64}) \\
+Procesor (CPU) & AMD Ryzen 7 4800H \\
+Pamięć operacyjna (RAM) & 16\,GB \\
+Interpreter Python & \texttt{Python 3.14.3} \\
+Kluczowe biblioteki & \texttt{deap 1.4.4}, \texttt{numpy 2.4.3}, \texttt{pandas 3.1.1}, \texttt{matplotlib 3.10.8}, \texttt{scipy 1.17.1} \\
+Równoległość benchmarków & 12 procesów roboczych (\texttt{fork}) w \texttt{benchmark\_suite.py}; pojedyncze wywołanie \texttt{crack()} jest jednowątkowe \\
+Odtwarzalność & Stałe ziarno \texttt{SEED = 42} determinuje losowanie fragmentów tekstu, kluczy szyfrujących oraz operatorów \texttt{DEAP} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Należy podkreślić, że czasy pojedynczych uruchomień podawane w tabelach benchmarkowych odzwierciedlają wykonanie równoległe pod obciążeniem 12 procesów (współdzielących 8 rdzeni fizycznych i pamięć podręczną). Dla porównania, pojedyncze jednowątkowe wywołanie domyślnego \texttt{crack()} dla \(L=500\) i \(n=4\) trwa około \(34\,\text{s}\).
+
+% ============================================================================
+% 2. WPROWADZENIE
+% ============================================================================
+\section{Wprowadzenie}
+
+Projekt ma charakter wyłącznie edukacyjny oraz badawczy. Wszystkie testy odbywają się w trybie offline na jawnych tekstach literackich należących do domeny publicznej. Celem jest zrozumienie siły współczesnych heurystyk optymalizacyjnych w łamaniu klasycznych systemów podstawieniowych oraz rzetelne porównanie ich z prostymi metodami bazowymi.
+
+\subsection{Klasyczne szyfry podstawieniowe}
+
+Przedmiotem ataku są dwa powiązane szyfry działające nad 26-literowym alfabetem łacińskim \(\Sigma = \{\texttt{a}, \texttt{b}, \ldots, \texttt{z}\}\) utożsamionym z pierścieniem \(\mathbb{Z}_{26}\) (\(\texttt{a}\leftrightarrow 0, \ldots, \texttt{z}\leftrightarrow 25\)):
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Monoalfabetyczny szyfr podstawieniowy} (\emph{monoalphabetic substitution cipher}, moduł \texttt{cipher.py}) zastępuje każdą literę tekstu jawnego inną, stałą w obrębie całej wiadomości literą szyfrogramu zgodnie z dowolną bijekcją \(\pi : \Sigma \to \Sigma\). Liczba możliwych kluczy wynosi \(26! \approx 4{,}03 \times 10^{26}\). Nawet przy hipotetycznym tempie \(10^9\) sprawdzanych kluczy na sekundę przeszukanie wyczerpujące wymagałoby ponad \(10^{10}\) lat.
+  \item \textbf{Szyfr afiniczny} (kontekst narzędzia referencyjnego) stanowi bardzo mały, liniowy podzbiór szyfrów monoalfabetycznych opisany funkcją
+  \[
+    e_{a,b}(x) = (a \cdot x + b) \bmod 26, \qquad d_{a,b}(y) = a^{-1}(y - b) \bmod 26,
+  \]
+  gdzie \(a \in \mathbb{Z}_{26}\) spełnia warunek odwracalności \(\gcd(a, 26) = 1\) (dokładnie \(12\) wartości: 1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25), a \(b \in \{0,\ldots,25\}\). Szczególnym przypadkiem dla \(a=1\) jest szyfr Cezara. Przestrzeń kluczy liczy zaledwie \(12 \times 26 = 312\) elementów, dzięki czemu jest trywialna do wyczerpującego złamania.
+\end{itemize}
+
+Porównanie obu szyfrów zestawiono w tabeli~\ref{tab:ciphers}. Różnica ponad \(24\) rzędów wielkości w liczności przestrzeni kluczy wyjaśnia, dlaczego narzędzia dedykowane szyfrowi afinicznemu zawodzą w przypadku dowolnej permutacji alfabetu.
+
+\begin{table}[htbp]
+\centering
+\caption{Porównanie szyfru afinicznego i ogólnego szyfru monoalfabetycznego nad alfabetem 26-literowym.}
+\label{tab:ciphers}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Cecha} & \textbf{Szyfr afiniczny (kontekst \texttt{lab1})} & \textbf{Monoalfabetyczny (cel projektu)} \\
+\midrule
+Wzór szyfrowania & \(e(x) = (ax + b) \bmod 26,\ \gcd(a,26)=1\) & \(e(x) = \pi(x),\ \pi \in S_{26}\) \\
+Przestrzeń kluczy & \(12 \times 26 = 312\) & \(26! \approx 4{,}03 \times 10^{26}\) \\
+Brute force & Tak (milisekundy) & Niepraktyczny (\(>10^{10}\) lat przy \(10^9\)/s) \\
+Relacja podzbioru & Liniowy podzbiór szyfrów monoalf. & Ogólna klasa permutacji (Cezar: \(a=1\)) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Model zagrożenia i kryterium oceny}
+
+Rozważamy formalny \textbf{atak wyłącznie na szyfrogram} (COA, ang.\ \emph{Ciphertext-Only Attack}):
+\begin{itemize}[leftmargin=1.5em]
+  \item Atakujący dysponuje jedynie samym szyfrogramem złożonym wyłącznie z małych liter \texttt{a--z}. Przed zaszyfrowaniem usuwane są wszystkie spacje, znaki interpunkcyjne oraz rozróżnienie wielkości liter, a polskie znaki diakrytyczne są składane do liter bazowych. Dzięki temu szyfrogram \textbf{nie ujawnia granic słów}, długości wyrazów ani struktury zdań.
+  \item Atakujący zna rodzinę szyfru (monoalfabetyczne podstawienie nad \texttt{a--z}) oraz posiada zewnętrzny korpus referencyjny w tym samym języku, ale \emph{nie} pochodzący od tych samych autorów co testowana wiadomość.
+  \item Atakujący nie zna klucza, żadnych fragmentów tekstu jawnego (\emph{cribs}) ani metadanych wiadomości.
+\end{itemize}
+
+Jako podstawową metrykę jakości przyjęto \textbf{pozycyjną dokładność literową} (\emph{letter accuracy}) odzyskanego tekstu jawnego \(p'\) względem oryginalnego tekstu \(p\) o długości \(L\):
+\begin{equation}
+  \operatorname{acc}(p, p') = \frac{1}{L}\sum_{t=1}^{L} \mathbf{1}\bigl[p_t = p'_t\bigr].
+\end{equation}
+Wybrano dokładność na poziomie \emph{tekstu}, a nie równość kluczy, ponieważ litery nieobecne w danym szyfrogramie nie wpływają na deszyfrowanie i tworzą klasy kluczy równoważnych. Przykładowo, losowy klucz osiąga średnio \(1/26 \approx 3{,}8\%\) zgodności, podczas gdy kryterium sukcesu określone w opisie projektu wynosi:
+\[
+  \operatorname{acc}(p, p') > 0{,}95 \quad \text{dla szyfrogramu o długości } L = 500 \text{ znaków.}
+\]
+Próg \(95\%\) oznacza w praktyce tekst w pełni czytelny dla człowieka (ewentualne pojedyncze pomyłki na najrzadziej występujących literach).
+
+\subsection{Przegląd metody, algorytmów bazowych i struktury pracy}
+
+Głównym rozwiązaniem jest algorytm genetyczny zaimplementowany w bibliotece \texttt{DEAP}~\cite{fortin2012deap}, wykorzystujący sumę logarytmów prawdopodobieństw n-gramów znakowych jako funkcję przystosowania (\emph{fitness}). Aby rzetelnie ocenić, czy GA faktycznie wnosi wartość ponad prostsze metody, w środowisku testowym zestawiono go z trzema algorytmami bazowymi:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{\texttt{lab1\_freq\_rank}} -- klasyczna analiza częstości pojedynczych liter wykorzystująca funkcję \texttt{count\_letters} z zewnętrznego skryptu laboratorium~1 i dopasowująca rangi wystąpień w szyfrogramie do rang w korpusie treningowym;
+  \item \textbf{\texttt{lab1\_affine\_bf}} -- wyczerpujące przeszukanie wszystkich \(312\) poprawnych kluczy afinicznych \((a,b)\) (z poprawką brakującego przesunięcia ASCII \texttt{+97}) i wybór klucza maksymalizującego wynik modelu 4-gramowego;
+  \item \textbf{\texttt{hill\_climb}} -- wielostartowy algorytm wspinaczkowy (\emph{first-improvement pairwise-swap hill climbing}) przeszukujący sąsiedztwo zamian par liter przy użyciu dokładnie tej samej funkcji oceny n-gramowej i identycznego budżetu \(271\,800\) ewaluacji.
+\end{enumerate}
+
+Dalsza część dokumentu ma następującą strukturę: rozdział~3 wyjaśnia teoretyczne podstawy algorytmów genetycznych w kontekście kryptoanalizy permutacyjnej; rozdział~4 omawia architekturę implementacji oraz stanowisko benchmarkowe; rozdział~5 prezentuje i analizuje wyniki głównej serii eksperymentów oraz dodatkowego badania uzupełniającego; rozdział~6 podsumowuje wnioski oraz ograniczenia.
+
+% ============================================================================
+% 3. ALGORYTMY GENETYCZNE
+% ============================================================================
+\section[Algorytmy genetyczne]{Algorytmy genetyczne w kryptoanalizie podstawieniowej}
+
+\subsection{Charakterystyka problemu i uzasadnienie wyboru GA}
+
+Z punktu widzenia optymalizacji łamanie szyfru monoalfabetycznego jest \textbf{czarnoskrzynkowym problemem kombinatorycznym} nad grupą symetryczną \(S_{26}\):
+\begin{itemize}[leftmargin=1.5em]
+  \item Przestrzeń przeszukiwań jest dyskretna, ograniczona do permutacji bez powtórzeń i pozbawiona klasycznego gradientu różniczkowego.
+  \item \textbf{Krajobraz funkcji przystosowania} jest silnie nieliniowy: dla większości losowych kluczy niemal wszystkie n-gramy odszyfrowanego tekstu są nieznane modelowi i trafiają na stałą wartość minimalną (\emph{podłogę}), tworząc rozległy, prawie płaski obszar pozbawiony użytecznej informacji kierunkowej. Dopiero gdy znaczna część klucza zostanie poprawnie dopasowana, sygnał językowy „włącza się” i tworzy strome zbocze prowadzące do optimum globalnego.
+  \item Brak wygładzania modelu powoduje powstawanie licznych \textbf{optimów lokalnych}: zamiana jednej błędnej, częstej litery może chwilowo pogorszyć wynik, dopóki jednocześnie nie poprawi się powiązanych z nią liter sąsiednich.
+\end{itemize}
+
+Algorytm genetyczny dobrze odpowiada takim wymaganiom (por.\ przegląd~\cite{picek2016evolutionary}): wymaga wyłącznie porównywania jakości kandydatów, utrzymuje jednocześnie populację wielu rozwiązań częściowych eksplorujących różne baseny atrakcji, potrafi rekombinować poprawne fragmenty kluczy poprzez krzyżowanie, a dzięki operatorom zachowującym permutację gwarantuje poprawność każdego potomka bez kosztownej procedury naprawy. Jednocześnie jako punkt odniesienia należy traktować prostsze wyszukiwanie lokalne (\emph{hill climbing}); ich kluczowe różnice zebrano w tabeli~\ref{tab:hc_vs_ga}.
+
+\begin{table}[htbp]
+\centering
+\caption{Porównanie koncepcyjne wspinaczki lokalnej (\emph{hill climbing}) i algorytmu genetycznego (GA).}
+\label{tab:hc_vs_ga}
+\small
+\begin{tabularx}{\textwidth}{@{}lXX@{}}
+\toprule
+\textbf{Aspekt} & \textbf{Swap Hill Climbing (\texttt{hill\_climb})} & \textbf{Algorytm genetyczny (\texttt{DEAP})} \\
+\midrule
+Aktywny stan & Pojedynczy klucz w danym restarcie & Populacja \(\mu = 300\) kluczy równolegle \\
+Operatory ruchu & Zamiana pary liter w losowej kolejności & Krzyżowanie OX/PMX + mutacja zamianą \\
+Wymiana informacji & Brak (niezależne restarty) & Tak -- rekombinacja schematów przez krzyżowanie \\
+Reguła akceptacji & Zachłanna (\emph{first-improvement}: tylko lepszy) & Probabilistyczna selekcja turniejowa z \(\mu+\lambda\) \\
+Wyjście z optimów lokalnych & Tylko przez losowy restart od zera & Populacja + selekcja + mutacja + niezależne restarty \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Reprezentacja klucza (kodowanie)}
+\label{sec:key_rep}
+
+Każdy osobnik (genotyp) reprezentowany jest jako lista 26 liczb całkowitych tworząca permutację zbioru \(\{0, 1, \ldots, 25\}\). Klucz zapisywany jest bezpośrednio w \textbf{kierunku deszyfrującym}:
+\begin{equation}
+  \texttt{individual}[j] = i \quad \Longleftrightarrow \quad \text{litera szyfrogramu } \Sigma[j] \longmapsto \text{litera tekstu jawnego } \Sigma[i].
+\end{equation}
+Wybór kierunku deszyfrującego jest istotny obliczeniowo: pozwala odszyfrować kandydat jedną operacją \texttt{str.translate} bez odwracania permutacji przy każdej z setek tysięcy ewaluacji. Funkcja \texttt{decryption\_key\_from\_encryption\_key} wykonuje inwersję wyłącznie jednokrotnie, przy porównywaniu z kluczem szyfrującym z modułu \texttt{cipher.py}.
+
+\textbf{Klucze równoważne i neutralne plateau.} Jeżeli pewna litera nie występuje w szyfrogramie ani razu, jej pozycja w kluczu nie ma żadnego wpływu na odszyfrowany tekst ani na wartość funkcji przystosowania. W badanych polskich fragmentach o długości \(L=500\) brakuje średnio \(3{,}5\) litery (z \(26\) występuje średnio \(22{,}5\)), co oznacza, że ok.\ \(4! = 24\) (a przy 3 brakujących \(3! = 6\)) różnych kluczy generuje dokładnie ten sam tekst jawny i tę samą wartość \emph{fitness}. Właśnie dlatego równość kluczy zaniżałaby ocenę algorytmu i dlatego w sprawozdaniu stosujemy dokładność literową tekstu.
+
+\subsection{Funkcja przystosowania: model n-gramowy}
+
+Fenotypem osobnika jest odszyfrowany ciąg znaków \(p' = D(c, k)\) o długości \(L\). Jakość tego ciągu mierzy się statystycznym modelem znakowych \textbf{n-gramów}, czyli wszystkich ciągłych, \textbf{nakładających się} okien o długości \(n\). Dla tekstu długości \(L\) otrzymujemy \(M = L - n + 1\) takich okien (np.\ \(497\) czterogramów dla \(L=500\) i \(n=4\)). Użycie okien nakładających się zamiast rozłącznych pozwala zachować blisko czterokrotnie więcej informacji statystycznej przy \(n=4\).
+
+Prawdopodobieństwo n-gramu \(g\) szacuje się estymatorem największej wiarygodności (MLE) na podstawie zliczeń \(C(g)\) w korpusie treningowym:
+\begin{equation}
+  P(g) = \frac{C(g)}{T}, \qquad T = \sum_{g'} C(g'),
+\end{equation}
+gdzie \(T\) oznacza łączną liczbę wszystkich okien \(n\)-gramowych w korpusie treningowym. Ponieważ mnożenie \(M \approx 500\) małych prawdopodobieństw (rzędu \(10^{-2}\) i mniej) spowodowałoby natychmiastowe niedomiarowanie arytmetyki zmiennoprzecinkowej (\emph{underflow}, ok.\ \(10^{-1000}\)), wartość przystosowania definiuje się jako \textbf{sumę logarytmów dziesiętnych}:
+\begin{equation}
+  F(k) = \sum_{t=1}^{L-n+1} \ell\bigl(p'_{t : t+n}\bigr), \qquad
+  \ell(g) = \begin{cases}
+    \log_{10}\!\left(\dfrac{C(g)}{T}\right) & \text{jeśli } C(g) > 0, \\[0.8em]
+    \log_{10}\!\left(\dfrac{0{,}01}{T}\right) & \text{w przeciwnym razie (podłoga).}
+  \end{cases}
+\end{equation}
+Wartości \(F(k)\) są ujemne, przy czym \textbf{im wyższa (bliższa zeru) wartość, tym tekst bardziej przypomina język polski} -- dlatego w \texttt{DEAP} problem jest maksymalizacją z wagą \texttt{weights=(1.0,)}. Stała podłoga \(\log_{10}(0{,}01 / T)\) zapobiega wartości \(-\infty\) i gwarantuje, że każdy zaobserwowany n-gram (nawet występujący raz) otrzymuje wynik wyższy niż n-gram niezaobserwowany. Należy zaznaczyć, że z uwagi na nakładanie się okien \(F(k)\) nie jest prawdziwą log-wiarygodnością probabilistyczną, lecz funkcją rankingu -- wystarczającą do porównywania kandydatów szyfrogramu o stałej długości \(L\).
+
+\textbf{Przypadek \(n=1\) a nierówność o ciągach jednomonotonicznych.} Dla unigramów (\(n=1\)) funkcja celu upraszcza się do sumy \(\sum_{\sigma \in \Sigma} f_c(\sigma)\,\ell(\pi(\sigma))\), gdzie \(f_c(\sigma)\) oznacza częstość litery szyfrogramu. Z \emph{nierówności o ciągach jednomonotonicznych} (ang.\ \emph{Rearrangement Inequality}) wynika, że taka suma osiąga maksimum globalne dokładnie wtedy, gdy największej częstości w szyfrogramie przypiszemy literę o największym prawdopodobieństwie w korpusie itd. Analitycznie oznacza to, że GA dla \(n=1\) nie jest w stanie przewyższyć natychmiastowego dopasowania rangowego \texttt{lab1\_freq\_rank}.
+
+\subsection{Operatory genetyczne zachowujące permutację}
+
+Zwykłe krzyżowanie jednopunktowe na listach znaków łamałoby warunek bijekcji (część liter powtarzałaby się, inne znikały). Z tego powodu w projekcie zastosowano wyłącznie operatory zaprojektowane dla reprezentacji permutacyjnej:
+
+\paragraph{Selekcja turniejowa (\texttt{tools.selTournament}).} Aby wybrać jednego osobnika spośród puli kandydatów, losuje się ze zwracaniem \(k = \texttt{tournsize}\) osobników i zwraca najlepszego z nich (domyślnie \(k=3\), w eksperymencie uzupełniającym \(k=8\)). Zaletą metody jest \textbf{niezależność od skali} (\emph{scale-free}): liczy się wyłącznie porządek wyników, a nie różnice liczbowe, dzięki czemu selekcja działa poprawnie także na niemal płaskiej części krajobrazu. Selekcja turniejowa \textbf{nie jest elitarna} (najlepszy osobnik może zostać utracony), co w implementacji kompensuje struktura \texttt{HallOfFame(1)} przechowująca rekordowe rozwiązanie globalne.
+
+\paragraph{Krzyżowanie porządkowe OX (\texttt{tools.cxOrdered}, domyślne).} Wariant zaprojektowany przez Goldberga~\cite{goldberg1989genetic} dla problemów, w których znaczenie ma \emph{względna kolejność} elementów. Losowane są dwa punkty cięcia; ciągły segment z pierwszego rodzica \(P_1\) kopiowany jest w to samo miejsce potomka, a pozostałe puste pozycje wypełnia się elementami w kolejności ich występowania w drugim rodzicu \(P_2\) (z pominięciem wartości już obecnych).
+
+\paragraph{Krzyżowanie częściowo dopasowane PMX (\texttt{tools.cxPartialyMatched}, opcjonalne).} Zaproponowane przez Goldberga i Lingle'a~\cite{goldberg1985alleles}, zachowuje przede wszystkim \textbf{pozycje absolutne} (czyli w naszym kodowaniu bezpośrednie przypisanie \emph{litera szyfrogramu \(\to\) litera tekstu jawnego}). Po skopiowaniu wycinka z \(P_1\) pozostałe pozycje wypełnia się wprost z \(P_2\), a konflikty rozwiązuje się poprzez łańcuch odwzorowań wyznaczony przez pary elementów w wycinku. (Biblioteka \texttt{DEAP} realizuje wariant z tablicą pozycji i zamianami w miejscu, dający równoważne własności zachowania zgodnych permutacji.)
+
+\begin{table}[htbp]
+\centering
+\caption{Ilustracja działania operatorów OX i PMX na 8-elementowej permutacji (indeksy \texttt{0..7}) dla okna \([2, 5)\) (elementy wyróżnione).}
+\label{tab:ox_pmx_example}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l*{8}{c}l@{}}
+\toprule
+& \multicolumn{8}{c}{\textbf{Pozycja w kluczu (litera szyfrogramu)}} & \\
+\cmidrule(lr){2-9}
+\textbf{Wektor} & 0 & 1 & \textbf{2} & \textbf{3} & \textbf{4} & 5 & 6 & 7 & \textbf{Komentarz} \\
+\midrule
+Rodzic \(P_1\) & 3 & 6 & \colorbox{accent!20}{1} & \colorbox{accent!20}{4} & \colorbox{accent!20}{0} & 7 & 2 & 5 & okno kopiowane: \([1, 4, 0]\) \\
+Rodzic \(P_2\) & 7 & 2 & \colorbox{accentwarm!25}{4} & \colorbox{accentwarm!25}{0} & \colorbox{accentwarm!25}{5} & 1 & 6 & 3 & kolejność po cięciu: \([1,6,3,7,2,4,0,5]\) \\
+\midrule
+Potomek OX & 2 & 5 & \colorbox{accent!20}{1} & \colorbox{accent!20}{4} & \colorbox{accent!20}{0} & 6 & 3 & 7 & pozostałe z \(P_2\): \([6,3,7,2,5]\) \\
+Potomek PMX & 7 & 2 & \colorbox{accent!20}{1} & \colorbox{accent!20}{4} & \colorbox{accent!20}{0} & 5 & 6 & 3 & odwzorowanie: \(1\to 4\to 0\to 5\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+W przykładzie z tabeli~\ref{tab:ox_pmx_example} widać zasadniczą różnicę obu strategii: OX zachowuje jedynie względny porządek wartości spoza okna, natomiast PMX utrzymuje bez zmian aż cztery niekonfliktujące pozycje absolutne z \(P_2\) (\(0\mapsto 7\), \(1\mapsto 2\), \(6\mapsto 6\), \(7\mapsto 3\)), naprawiając wyłącznie kolidującą pozycję \(5\) przez łańcuch \(1 \to 4 \to 0 \to 5\). Semantycznie jest to lepiej dopasowane do tabeli podstawieniowej, choć w praktyce może prowadzić do szybszego, bardziej bimodalnego zbiegania (co potwierdzają wyniki w rozdziale~5.5).
+
+\paragraph{Mutacja zamianą (\texttt{tools.mutShuffleIndexes}).} Operator przegląda kolejno każdą pozycję \(i \in \{0,\ldots,25\}\) i niezależnie z prawdopodobieństwem \texttt{indpb} zamienia jej zawartość z losowo wybraną inną pozycją. Ponieważ wykonuje wyłącznie transpozycje, nigdy nie narusza permutacji. Przy domyślnym \(\texttt{indpb} = 1/26\) oczekiwana liczba wykonanych zamian wynosi dokładnie \(1\), a prawdopodobieństwo braku jakiejkolwiek zmiany sięga \((25/26)^{26} \approx 36{,}1\%\). Taki dobór czyni mutację celowo \emph{lokalnym} ruchem w sąsiedztwie rodzica.
+
+\subsection{Pętla ewolucyjna \texorpdfstring{\((\mu + \lambda)\)}{(mu + lambda)} i mechanizm restartów}
+
+Zamiast pokoleniowego schematu \texttt{eaSimple} (w którym rodzice są całkowicie zastępowani przez potomków i w komentarzach kodu odnotowano grzęźnięcie w okolicach \(30\%\) dokładności), zaimplementowano strategię \textbf{\((\mu + \lambda)\)} poprzez funkcję \texttt{algorithms.eaMuPlusLambda} z \(\mu = \lambda = 300\). Kluczowa zaleta znaku „\(+\)” polega na tym, że ocalali do następnego pokolenia wybierani są ze \textbf{wspólnej puli rodziców i potomków} (600 osobników), dzięki czemu dobre klucze mogą przetrwać dowolnie wiele pokoleń.
+
+\begin{lstlisting}[style=pseudocode,language=Python,caption={Uproszczony pseudokod jednej próby algorytmu \texttt{eaMuPlusLambda} z procedurą \texttt{varOr} i rejestrem \texttt{HallOfFame(1)}.}]
+P <- losuj_populacje(mu=300)
+ocen(P)
+try_best.update(P)
+
+for gen in 1 .. generations:                # domyslnie 150
+    O <- []
+    repeat lambda=300 times:                # DEAP varOr(cxpb=0.2, mutpb=0.8)
+        r <- losuj_z_przedzialu(0, 1)
+        if r < cxpb:                        # 20%: krzyzowanie (tylko 1. potomek)
+            p1, p2 <- losuj_jednostajnie(P) # UWAGA: nie wedlug fitness!
+            child  <- mate(p1, p2)[0]
+        else:                               # 80%: mutacja
+            p1     <- losuj_jednostajnie(P)
+            child  <- mutate(p1)
+        O.append(child)
+    ocen(O)
+    try_best.update(O)
+    P <- selTournament(P + O, k=mu)         # tu dziala fitness (pula 600 -> 300)
+return try_best[0]
+\end{lstlisting}
+
+Warto zwrócić uwagę na istotną subtelność implementacyjną funkcji \texttt{varOr} w \texttt{DEAP}: \textbf{rodzice do krzyżowania i mutacji losowani są jednostajnie}, niezależnie od ich przystosowania, a operatory krzyżowania i mutacji są \emph{wzajemnie wykluczające się} (dany potomek powstaje z jednego z nich, nigdy z obu naraz; wobec \(\texttt{cxpb}+\texttt{mutpb}=1{,}0\) brak też czystej reprodukcji). Funkcja celu oddziałuje wyłącznie w fazie \textbf{selekcji ocalałych} z połączonej puli \(P \cup O\). Ma to bezpośredni wpływ na interpretację roli parametru \texttt{tournament\_size} (rozdział~5.6).
+
+Pojedyncze wywołanie \texttt{crack()} wykonuje domyślnie \(\texttt{tries} = 6\) niezależnych ewolucji od świeżych losowych populacji, zachowując najlepsze rozwiązanie w globalnym \texttt{HallOfFame(1)}. Koszt obliczeniowy jednej próby to \(300 + 150 \times 300 = 45\,300\) ewaluacji, co daje łącznie \(6 \times 45\,300 = \mathbf{271\,800}\) ewaluacji funkcji celu na szyfrogram (ok.\ \(1{,}35 \times 10^8\) odwołań do tablicy skrótów dla \(L=500, n=4\)). Zestawienie wszystkich parametrów domyślnych zawiera tabela~\ref{tab:ga_defaults}.
+
+\begin{table}[htbp]
+\centering
+\caption{Domyślne hiperparametry algorytmu genetycznego i modelu języka.}
+\label{tab:ga_defaults}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parametr} & \textbf{Wartość domyślna} & \textbf{Miejsce definicji} \\
+\midrule
+Rozmiar populacji (\(\mu = \lambda\)) & \(300\) & \texttt{genetic\_algorithm.py:crack()} \\
+Liczba generacji (\texttt{ngen}) & \(150\) & \texttt{genetic\_algorithm.py:crack()} \\
+Liczba restartów (\texttt{tries}) & \(6\) (271\,800 ewaluacji) & \texttt{crack()}, flaga \texttt{-\,-tries} \\
+Prawdop.\ krzyżowania / mutacji (\texttt{cxpb}/\texttt{mutpb}) & \(0{,}2\) / \(0{,}8\) & literały w \texttt{crack()} \\
+Operator krzyżowania & \texttt{"ordered"} (OX) & \texttt{build\_toolbox()} \\
+Prawdop.\ zamiany w mutacji (\texttt{indpb}) & \(1/26 \approx 0{,}0385\) & \texttt{build\_toolbox()} \\
+Rozmiar turnieju (\texttt{tournament\_size}) & \(3\) & \texttt{build\_toolbox()} \\
+Rząd modelu n-gramowego (\(n\)) & \(4\) (czterogramy) & \texttt{ngram.py} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+% 4. IMPLEMENTACJA
+% ============================================================================
+\section[Implementacja]{Implementacja systemu i środowiska badawczego}
+
+\subsection{Architektura modułów}
+
+Kod źródłowy podzielono na małe, niezależne moduły o jednokierunkowym przepływie zależności (rys.~\ref{fig:arch}). Jedyna zewnętrzna zależność środowiska uruchomieniowego (\texttt{requirements.txt}) to \texttt{deap>=1.4,<2}; moduły \texttt{cipher.py} i \texttt{corpus.py} korzystają wyłącznie z biblioteki standardowej Pythona.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=accent, rounded corners=3pt, fill=codebg, minimum width=2.8cm, minimum height=0.82cm, align=center, font=\footnotesize\ttfamily},
+  bench/.style={draw=accentgreen, rounded corners=3pt, fill=accentgreen!8, minimum width=3.05cm, minimum height=0.82cm, align=center, font=\footnotesize\ttfamily},
+  ext/.style={draw=muted, dashed, rounded corners=3pt, fill=white, minimum width=2.8cm, minimum height=0.82cm, align=center, font=\footnotesize\ttfamily},
+  arr/.style={-{Stealth[length=2.1mm]}, thick, color=accent},
+  barr/.style={-{Stealth[length=2.1mm]}, thick, color=accentgreen, dashed},
+  node distance=0.95cm and 0.9cm
+]
+  \node[box] (main) {main.py\\{\scriptsize CLI: encrypt/crack/bench}};
+  \node[box, right=0.6cm of main] (ga) {genetic\_algorithm.py\\{\scriptsize DEAP, OX/PMX, crack()}};
+  \node[box, right=0.6cm of ga] (ngram) {ngram.py\\{\scriptsize NgramModel, JSON}};
+  \node[box, right=0.6cm of ngram] (corpus) {corpus.py\\{\scriptsize fetch, normalize}};
+
+  \node[box, below=of main] (cipher) {cipher.py\\{\scriptsize Caesar / Monoalph.}};
+  \node[bench, below=of ga] (bsuite) {benchmark\_suite.py\\{\scriptsize 12 proc., exp1--exp6}};
+  \node[bench, below=of corpus] (plot) {plot\_benchmarks.py\\{\scriptsize 7 wykresów PNG}};
+  \node[ext, below=0.8cm of bsuite] (lab1) {lab1/main.py\\{\scriptsize (zewn.\ tylko odczyt)}};
+
+  \draw[arr] (main) -- (ga);
+  \draw[arr] (ga) -- (ngram);
+  \draw[arr] (ngram) -- (corpus);
+  \draw[arr] (main) -- (cipher);
+
+  \draw[barr] (bsuite) -- (ga);
+  \draw[barr] (bsuite) -- (cipher);
+  \draw[barr] (bsuite.north east) -- (ngram.south west);
+  \draw[barr] (bsuite) -- (lab1);
+  \draw[barr] (bsuite.east) -- (plot.west) node[midway,below=2pt,font=\scriptsize\color{muted},fill=white,inner sep=1.5pt] {CSV/JSON};
+\end{tikzpicture}
+\caption{Zależności modułów produkcyjnych (linia ciągła) oraz środowiska eksperymentalnego (linia przerywana).}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Pozyskiwanie i przygotowanie korpusu}
+
+Moduł \texttt{corpus.py} pobiera książki z otwartej biblioteki Wolne Lektury~\cite{wolnelektury} (lub dowolnego adresu URL, np.\ Project Gutenberg~\cite{gutenberg2024}), usuwa nagłówki i stopki licencyjne (\texttt{strip\_boilerplate}), składa znaki diakrytyczne do podstawowych liter łacińskich przez dekompozycję Unicode NFKD z jawną tablicą dla liter nierozkładalnych (\texttt{ł\(\to\)l}, \texttt{ß\(\to\)ss}, \texttt{æ\(\to\)ae}, \texttt{ø\(\to\)o}, \texttt{œ\(\to\)oe}, \texttt{đ\(\to\)d}), po czym zamienia tekst na małe litery i odrzuca wszystko spoza zakresu \texttt{a--z}.
+
+Aby wynik nie był zawyżany przez zapamiętanie stylu jednego autora, zastosowano \textbf{podział rozłączny względem autorów}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Korpus treningowy (4 książki, \(2\,510\,013\) liter):} \emph{Pan Tadeusz} (A.\ Mickiewicz), \emph{Lalka} t.~I i II (B.\ Prus), \emph{Quo vadis} (H.\ Sienkiewicz).
+  \item \textbf{Korpus testowy (2 książki innych autorów, \(762\,500\) liter):} \emph{Przedwiośnie} (S.\ Żeromski), \emph{Chłopi, cz.~I: Jesień} (W.\ S.\ Reymont).
+\end{itemize}
+W tabeli~\ref{tab:ngram_models} zestawiono rozmiary czterech zbudowanych modeli n-gramowych zapisanych w katalogu \texttt{data/} (\texttt{pl\_1grams.json}--\texttt{pl\_4grams.json}). Widać gwałtowny spadek pokrycia przestrzeni możliwych sekwencji \(26^n\) -- dla \(n=4\) zaobserwowano jedynie \(16{,}7\%\) wszystkich teoretycznych czterogramów, co tłumaczy, dlaczego modele wyższego rzędu częściej napotykają nieznane okna (podłogę).
+
+\begin{table}[htbp]
+\centering
+\caption{Statystyki modeli n-gramowych zbudowanych na polskim korpusie treningowym (\(2\,510\,013\) liter).}
+\label{tab:ngram_models}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+\textbf{Rząd modelu} & \textbf{Unikalne n-gramy} & \textbf{Możliwe (\(26^n\))} & \textbf{Pokrycie} & \textbf{Liczba okien} & \textbf{Plik} \\
+\midrule
+\(n = 1\) (unigram)    & 26     & 26      & 100,0\% & 2\,510\,013 & \texttt{data/pl\_1grams.json} \\
+\(n = 2\) (bigram)     & 590    & 676     & 87,3\%  & 2\,510\,012 & \texttt{data/pl\_2grams.json} \\
+\(n = 3\) (trigram)    & 8\,567 & 17\,576 & 48,7\%  & 2\,510\,011 & \texttt{data/pl\_3grams.json} \\
+\(n = 4\) (czterogram) & 76\,135 & 456\,976 & 16,7\% & 2\,510\,010 & \texttt{data/pl\_4grams.json} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Szyfrowanie i deszyfrowanie}
+
+Moduł \texttt{cipher.py} implementuje wzorzec projektowy Strategia poprzez klasę \texttt{SubstitutionCipher} (tryby \texttt{"caesar"} oraz \texttt{"monoalphabetic"}). Losowanie klucza korzysta z globalnego modułu \texttt{random} (co gwarantuje determinizm po ustawieniu ziarna), a sama zamiana znaków wykonywana jest funkcją \texttt{str.maketrans} z zachowaniem znaków spoza alfabetu. Ograniczenie szyfrogramu wyłącznie do liter realizuje polecenie \texttt{main.py encrypt}, które wywołuje \texttt{normalize()} \emph{przed} szyfrowaniem. Szyfr Cezara pełni rolę testu poprawności; atak GA wymierzony jest w ogólną permutację monoalfabetyczną.
+
+\subsection{Silnik łamania szyfru i interfejs CLI}
+
+Główne komponenty modułu \texttt{genetic\_algorithm.py} obejmują funkcje: \texttt{build\_toolbox} (konfiguracja inicjalizacji, oceny, krzyżowania, mutacji i selekcji), \texttt{crack} (pętla restartów z \texttt{eaMuPlusLambda} i globalnym \texttt{HallOfFame(1)}), \texttt{decrypt}, \texttt{key\_to\_string} oraz \texttt{decryption\_key\_from\_encryption\_key}. Istotną optymalizacją jest \textbf{jednorazowa normalizacja szyfrogramu} w domknięciu funkcji \texttt{evaluate} wewnątrz \texttt{build\_toolbox}, dzięki czemu w pętli ewolucyjnej wywołuje się wyłącznie szybkie \texttt{str.translate} oraz wyszukiwania w słowniku \texttt{\_log\_probs}.
+
+Interfejs wiersza poleceń \texttt{main.py} udostępnia polecenia \texttt{encrypt}, \texttt{crack} i \texttt{benchmark} (z flagami \texttt{-v}/\texttt{-vv} pokazującymi wyniki kolejnych prób, porównanie klucza odzyskanego z prawdziwym oraz przebieg co 10 generacji). Poprawność modułów weryfikuje \textbf{29 testów jednostkowych} w katalogu \texttt{tests/} (dla szyfrów, korpusu, modelu n-gramowego i GA), korzystających z lokalnego, działającego offline tekstu \texttt{tests/sample\_text.py}.
+
+Znane ograniczenie obecnego API polega na tym, że funkcja \texttt{crack()} ma zaszyte na stałe wartości \texttt{crossover="ordered"}, \texttt{cxpb=0.2}, \texttt{mutpb=0.8} oraz \texttt{tournament\_size=3}. Z tego względu stanowisko badawcze wywołuje \texttt{build\_toolbox()} oraz \texttt{eaMuPlusLambda()} bezpośrednio.
+
+\subsection{Stanowisko benchmarkowe i algorytmy bazowe}
+
+Skrypt \texttt{benchmark\_suite.py} realizuje rzetelne, \textbf{sparowane} eksperymenty: dla każdej długości \(L\) wszystkie badane metody i konfiguracje otrzymują dokładnie te same trójki (tekst jawny, szyfrogram, ziarno), generowane z \texttt{MASTER\_SEED = 42} z pominięciem pierwszych i ostatnich \(500\) znaków korpusu testowego (aby uniknąć metadanych i numerów ISBN). Równoległość uzyskano przez pulę \(12\) procesów tworzonych metodą \texttt{fork}, które współdzielą modele n-gramowe i tekst testowy w trybie tylko do odczytu (\emph{copy-on-write}, bez kosztownej serializacji \emph{pickle}).
+
+W trakcie integracji zewnętrznego skryptu z laboratorium~1 (\path{advanced-cryptography/lab1/main.py}) wykryto, że jego funkcje \texttt{encode\_letter} i \texttt{decode\_letter} pomijają przesunięcie ASCII \texttt{+97} w wywołaniu \texttt{chr(...)}. W konsekwencji obudowa \texttt{lab1\_affine\_bf} w harnessie koryguje ten błąd lokalnie (bez modyfikowania pliku źródłowego), przeszukując wszystkie \(312\) kluczy afinicznych przy użyciu modelu 4-gramowego. Z kolei \texttt{lab1\_freq\_rank} wywołuje bezpośrednio funkcję \texttt{count\_letters}. Wszystkie 6 serii eksperymentalnych (z których \texttt{exp3} i \texttt{exp4a--c} celowo uruchomiono z \texttt{tries=1}, aby uniknąć nasycenia sufitu \(100\%\) i dokładnie zmierzyć prawdopodobieństwo sukcesu pojedynczej próby) zestawiono w tabeli~\ref{tab:experiments}. Wykresy generuje skrypt \texttt{plot\_benchmarks.py}.
+
+\begin{table}[htbp]
+\centering
+\caption{Zestawienie wszystkich eksperymentów przeprowadzonych w \texttt{benchmark\_suite.py}.}
+\label{tab:experiments}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}Xll@{}}
+\toprule
+\textbf{Seria} & \textbf{Plik CSV} & \textbf{Zakres badania} & \textbf{Próby / przebiegi} & \textbf{Wykres} \\
+\midrule
+\texttt{exp1} & \texttt{exp1\_ngrams.csv} & GA (\(n=1..4\)) vs.\ \texttt{hill\_climb} i \texttt{lab1} dla \(L\in\{25,100,500\}\) + krzywe & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:ngrams}, \ref{fig:gap} \\
+\texttt{exp2} & \texttt{exp2\_lengths\_extra.csv} & Dodatkowe długości \(L\in\{50,75,150,200,300,1000\}\) & \texttt{tries=6}, \(n=8\) (\(6\) dla \(1000\)) & Rys.~\ref{fig:lengths} \\
+\texttt{exp3} & \texttt{exp3\_crossover.csv} & OX vs.\ PMX vs.\ sama mutacja + krzywe zbieżności & \texttt{tries=1}, \(n=24\) & Rys.~\ref{fig:crossover} \\
+\texttt{exp4} & \texttt{exp4\_hparams.csv} & Strojenie \texttt{cxpb/mutpb}, \texttt{indpb}, \texttt{tournsize} oraz budżet \texttt{pop\(\times\)gen\(\times\)tries} & \texttt{tries=1}, \(n=20\) (\texttt{4d}: \(n=8\)) & Rys.~\ref{fig:hparams} \\
+\texttt{exp5} & \texttt{exp5\_affine\_sanity.csv} & Test kontrolny na szyfrogramach afinicznych (\(L=25,100,500\)) & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:affine} \\
+\midrule
+\texttt{exp6} & \texttt{exp6\_followup\_tourn8.csv} & \textbf{Badanie uzupełniające:} \texttt{t=8}, \(300\times 150\times 6\) (OX i PMX) dla \(L=25..500\) (96 wierszy) & \texttt{tries=6}, \(n=8\) & Rys.~\ref{fig:followup} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================================
+% 5. WYNIKI I DYSKUSJA
+% ============================================================================
+\section{Wyniki i dyskusja}
+
+W pierwszej kolejności zaprezentowano kompletne wyniki głównej serii benchmarkowej (\texttt{exp1}--\texttt{exp5}), a następnie w osobnym podrozdziale~(5.7) opisano dodatkowe badanie uzupełniające (\texttt{exp6}) przeprowadzone po zakończeniu głównej serii. Wskaźnik \texttt{fitness\_gap} w tabelach oznacza różnicę całkowitą \(F(\text{klucz znaleziony}) - F(\text{prawdziwy tekst jawny})\).
+
+\subsection{Rząd modelu n-gramowego vs.\ algorytmy bazowe \texorpdfstring{\((L = 25, 100, 500)\)}{(L = 25, 100, 500)}}
+
+Tabela~\ref{tab:exp1} oraz rysunek~\ref{fig:ngrams} zestawiają skuteczność algorytmu genetycznego dla \(n=1\ldots 4\) z obiema metodami \texttt{lab1} oraz wspinaczką lokalną przy identycznym budżecie \(271\,800\) ewaluacji.
+
+\begin{table}[htbp]
+\centering
+\caption{Porównanie rzędów n-gramów i algorytmów bazowych (\texttt{exp1\_ngrams.csv}, \texttt{tries=6}, 8 sparowanych przebiegów na wiersz).}
+\label{tab:exp1}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rlrrrrrrrr@{}}
+\toprule
+\(L\) & \textbf{Metoda} & \textbf{Śr.\ dokł.} & \textbf{Mediana} & \textbf{Std} & \textbf{\(>95\%\)} & \textbf{Śr./próbę} & \textbf{Śr.\ \texttt{gap}} & \textbf{\texttt{gap>0}} & \textbf{Czas} \\
+\midrule
+25  & \texttt{lab1\_freq\_rank} & 10,0\% & 4,0\% & 13,2\% & 0/8 & 0,0\% & \(+1{,}90\) & 8/8 & \(<0{,}001\)\,s \\
+25  & \texttt{lab1\_affine\_bf} & 5,0\%  & 0,0\% & 8,8\%  & 0/8 & 0,0\% & \(-45{,}63\) & 0/8 & \(0{,}006\)\,s \\
+25  & \texttt{hill\_climb\_n1}  & 13,5\% & 10,0\% & 15,3\% & 0/8 & 0,0\% & \(+1{,}90\) & 8/8 & \(2{,}6\)\,s \\
+25  & \texttt{hill\_climb\_n2}  & 10,5\% & 4,0\% & 16,3\% & 0/8 & 0,0\% & \(+5{,}53\) & 8/8 & \(3{,}0\)\,s \\
+25  & \texttt{hill\_climb\_n3}  & 11,0\% & 0,0\% & 19,7\% & 0/8 & 0,0\% & \(+9{,}41\) & 8/8 & \(3{,}5\)\,s \\
+25  & \texttt{hill\_climb\_n4}  & 10,5\% & 6,0\% & 18,8\% & 0/8 & 0,0\% & \(+10{,}58\) & 7/8 & \(3{,}7\)\,s \\
+25  & \texttt{ga\_n1}           & 11,0\% & 0,0\% & 16,9\% & 0/8 & 0,0\% & \(+1{,}90\) & 8/8 & \(10{,}3\)\,s \\
+25  & \texttt{ga\_n2}           & 12,5\% & 4,0\% & 20,6\% & 0/8 & 0,0\% & \(+5{,}22\) & 8/8 & \(11{,}4\)\,s \\
+25  & \texttt{ga\_n3}           & 14,5\% & 8,0\% & 14,2\% & 0/8 & 0,0\% & \(+7{,}32\) & 7/8 & \(10{,}7\)\,s \\
+25  & \texttt{ga\_n4} (domyśl.) & 24,0\% & 16,0\% & 22,2\% & 0/8 & 0,0\% & \(+8{,}97\) & 7/8 & \(11{,}5\)\,s \\
+\midrule
+100 & \texttt{lab1\_freq\_rank} & 17,6\% & 19,0\% & 9,9\% & 0/8 & 0,0\% & \(+3{,}10\) & 8/8 & \(<0{,}001\)\,s \\
+100 & \texttt{lab1\_affine\_bf} & 2,0\%  & 1,0\% & 2,5\%  & 0/8 & 0,0\% & \(-251{,}64\) & 0/8 & \(0{,}013\)\,s \\
+100 & \texttt{hill\_climb\_n1}  & 14,1\% & 11,5\% & 12,5\% & 0/8 & 0,0\% & \(+3{,}10\) & 8/8 & \(5{,}1\)\,s \\
+100 & \texttt{hill\_climb\_n2}  & 63,0\% & 63,5\% & 17,2\% & 0/8 & 0,0\% & \(+3{,}23\) & 8/8 & \(7{,}4\)\,s \\
+100 & \texttt{hill\_climb\_n3}  & 68,1\% & 70,5\% & 21,0\% & 0/8 & 0,0\% & \(-0{,}18\) & 4/8 & \(7{,}8\)\,s \\
+100 & \texttt{hill\_climb\_n4}  & \textbf{79,5\%} & \textbf{92,0\%} & 25,9\% & \textbf{3/8} & \textbf{37,5\%} & \(-9{,}71\) & 2/8 & \(10{,}2\)\,s \\
+100 & \texttt{ga\_n1}           & 15,6\% & 15,0\% & 12,2\% & 0/8 & 0,0\% & \(+3{,}10\) & 8/8 & \(12{,}9\)\,s \\
+100 & \texttt{ga\_n2}           & 59,6\% & 67,0\% & 26,3\% & 0/8 & 0,0\% & \(+1{,}84\) & 6/8 & \(15{,}9\)\,s \\
+100 & \texttt{ga\_n3}           & 56,5\% & 56,5\% & 32,4\% & 0/8 & 2,1\% & \(-6{,}63\) & 3/8 & \(15{,}8\)\,s \\
+100 & \texttt{ga\_n4} (domyśl.) & 47,3\% & 41,5\% & 28,4\% & 0/8 & 0,0\% & \(-35{,}21\) & 1/8 & \(18{,}4\)\,s \\
+\midrule
+500 & \texttt{lab1\_freq\_rank} & 20,8\% & 23,3\% & 11,1\% & 0/8 & 0,0\% & \(+3{,}28\) & 8/8 & \(<0{,}001\)\,s \\
+500 & \texttt{lab1\_affine\_bf} & 3,8\%  & 3,2\% & 5,1\%  & 0/8 & 0,0\% & \(-1401{,}43\) & 0/8 & \(0{,}063\)\,s \\
+500 & \texttt{hill\_climb\_n1}  & 21,2\% & 21,3\% & 11,3\% & 0/8 & 0,0\% & \(+3{,}28\) & 8/8 & \(26{,}1\)\,s \\
+500 & \texttt{hill\_climb\_n2}  & \textbf{100,0\%} & \textbf{100,0\%} & 0,0\% & \textbf{8/8} & \textbf{100,0\%} & \(0{,}00\) & 0/8 & \(34{,}7\)\,s \\
+500 & \texttt{hill\_climb\_n3}  & \textbf{100,0\%} & \textbf{100,0\%} & 0,0\% & \textbf{8/8} & \textbf{100,0\%} & \(0{,}00\) & 0/8 & \(33{,}1\)\,s \\
+500 & \texttt{hill\_climb\_n4}  & \textbf{100,0\%} & \textbf{100,0\%} & 0,0\% & \textbf{8/8} & \textbf{100,0\%} & \(0{,}00\) & 0/8 & \(47{,}7\)\,s \\
+500 & \texttt{ga\_n1}           & 19,2\% & 21,8\% & 10,5\% & 0/8 & 0,0\% & \(+3{,}28\) & 8/8 & \(30{,}1\)\,s \\
+500 & \texttt{ga\_n2}           & 95,0\% & 100,0\% & 9,5\% & 6/8 & 29,2\% & \(-6{,}03\) & 0/8 & \(39{,}2\)\,s \\
+500 & \texttt{ga\_n3}           & \textbf{100,0\%} & \textbf{100,0\%} & 0,0\% & \textbf{8/8} & \textbf{52,1\%} & \(0{,}00\) & 0/8 & \(36{,}9\)\,s \\
+500 & \texttt{ga\_n4} (domyśl.) & 98,9\% & 100,0\% & 3,0\% & 7/8 & 50,0\% & \(-17{,}60\) & 0/8 & \(49{,}2\)\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{01_ngrams_and_baselines.png}
+\caption{Porównanie rzędów n-gramów (\(n=1..4\)) z metodami bazowymi (\texttt{exp1}). Panel~A: średnia dokładność \(\pm\) odch.\ std.\ dla \(L=25, 100, 500\). Panel~B: średnia zbieżność dokładności w pojedynczej próbie (48 prób na krzywą, \(L=500\)). Panel~C: względna zbieżność funkcji przystosowania na jeden n-gram względem prawdziwego tekstu jawnego.}
+\label{fig:ngrams}
+\end{figure}
+
+Najważniejsze obserwacje z głównej serii \texttt{exp1}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Model \(n=1\) potwierdza teorię:} zgodnie z nierównością o ciągach jednomonotonicznych GA dla \(n=1\) spędza ok.\ \(30\,\text{s}\), dochodząc do tego samego sufitu \(19\text{--}21\%\), który \texttt{lab1\_freq\_rank} osiąga w czasie \(<0{,}1\,\text{ms}\) (identyczny średni \texttt{fitness\_gap = +3,28} przy \(L=500\)).
+  \item \textbf{Skok jakości przy \(n \ge 2\):} na tekstach 500-znakowych bigramy podnoszą GA do \(95{,}0\%\) (\(6/8\)), trigramy osiągają \textbf{\(100{,}0\%\) (\(8/8\))} i są ok.\ \(25\%\) szybsze niż czterogramy (\(36{,}9\,\text{s}\) vs.\ \(49{,}2\,\text{s}\)), gdyż rzadziej uderzają w podłogę nieznanych okien. Domyślny \texttt{ga\_n4} osiąga \(98{,}9\%\) (\(7/8\)).
+  \item \textbf{Przewaga wspinaczki lokalnej przy równym budżecie:} \texttt{hill\_climb} przewyższa domyślny GA na każdej długości \(L \ge 75\). Przy \(L=500\) rozwiązuje \(8/8\) już dla bigramów (\(n=2\)), a przy \(L=100\) osiąga \(79{,}5\%\) (mediana \(92{,}0\%\), \(3/8\)) wobec \(47{,}3\%\) (\(0/8\)) dla \texttt{ga\_n4}.
+  \item \textbf{Uwaga metodyczna -- rozkład bimodalny (dlaczego \(98{,}9\%\) to \emph{nie} „jedna rzadka litera błędna”):} w wynikach \texttt{ga\_n4} dla \(L=500\) aż \textbf{\(7/8\) przebiegów odzyskało tekst bezbłędnie} (\(100{,}0\%\), \(\texttt{gap}=0{,}00\)), podczas gdy pojedynczy przypadek odstający \textbf{\texttt{run\_id=5} zatrzymał się na \(91{,}4\%\)} -- to aż \textbf{43 błędne litery na 500} i głęboko ujemna luka \(\texttt{fitness\_gap} = -140{,}83\) (\(-2372{,}14\) vs.\ prawdziwe \(-2231{,}31\)). Średnia \((7\times 100{,}0\% + 91{,}4\%)/8 = 98{,}925\%\) maskuje więc zjawisko „wszystko albo niedokończone wyszukiwanie”, dlatego wszędzie raportujemy ją razem z medianą, liczbą rozwiązań \(>95\%\) oraz wartościami odstającymi.
+\end{enumerate}
+
+\subsection{Identyfikowalność modelu vs.\ porażka przeszukiwania}
+
+Różnica \(\texttt{fitness\_gap} = F(\text{odzyskany}) - F(\text{prawdziwy})\) pozwala rozdzielić dwa fundamentalnie odmienne źródła błędu (rys.~\ref{fig:gap}, gdzie oś X znormalizowano na pojedynczy n-gram, aby umożliwić porównanie różnych rzędów \(n\)):
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Luka dodatnia (\(\texttt{gap} > 0\)) przy niskiej dokładności} oznacza \emph{błąd identyfikowalności modelu}: sam model n-gramowy przypisuje fałszywemu kluczowi wyższą ocenę niż prawdziwemu tekstowi jawnemu. Żaden optymalizator nie rozwiąże takiego szyfrogramu niezawodnie wyłącznie na podstawie tego modelu.
+  \item \textbf{Luka ujemna (\(\texttt{gap} < 0\)) przy niskiej dokładności} oznacza \emph{porażkę przeszukiwania}: model poprawnie preferuje prawdziwy tekst jawny, lecz algorytm nie zdołał go odnaleźć.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{02_fitness_gap_diagnostics.png}
+\caption{Diagnostyka źródeł błędów (\texttt{exp1}): dokładność literowa względem znormalizowanej luki przystosowania \(\Delta \log_{10} P\) na jeden n-gram. Punkty na prawo od pionowej przerywanej linii (\(0\)) oznaczają teksty, dla których model wyżej ocenia błędny klucz niż prawdę.}
+\label{fig:gap}
+\end{figure}
+
+Wyniki jednoznacznie klasyfikują trzy badane długości:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\(L = 25\):} \(7\text{--}8/8\) przebiegów dla każdego \(n=1..4\) miało \(\texttt{gap} > 0\), przy dokładności poniżej \(56\%\). Szyfrogram 25-znakowy bez spacji jest \textbf{informacyjnie niedookreślony} dla badanych modeli.
+  \item \textbf{\(L = 100\):} unigramy (\(8/8\)) i bigramy (\(6/8\)) pozostają niedookreślone, trigramy (\(3/8\)) są graniczne, natomiast dla czterogramów tylko \(1/8\) przypadków wykazuje \(\texttt{gap} > 0\) (średnia luka \(-35{,}21\)). Słaby wynik domyślnego \texttt{ga\_n4} (\(47{,}3\%\)) jest więc przede wszystkim \textbf{porażką przeszukiwania} -- co bezpośrednio potwierdza \texttt{hill\_climb\_n4} osiągający \(79{,}5\%\) na tym samym krajobrazie.
+  \item \textbf{\(L = 500\):} dla \(n=2, 3, 4\) żaden przebieg (\(0/8\)) nie miał \(\texttt{gap} > 0\). Wszystkie pozostałe błędy wynikają wyłącznie z niedokonwergowania wyszukiwania.
+\end{itemize}
+
+\subsection{Wpływ długości szyfrogramu i ocena progów \texorpdfstring{\(25 / 100 / 500\)}{25 / 100 / 500}}
+
+Rozszerzenie pomiarów o długości pośrednie oraz \(L=1000\) (\texttt{exp2\_lengths\_extra.csv}, tabela~\ref{tab:lengths} i rys.~\ref{fig:lengths}) pozwala wyznaczyć minimalną praktyczną długość szyfrogramu oraz ocenić sensowność zestawu \(25 / 100 / 500\).
+
+\begin{table}[htbp]
+\centering
+\caption{Skuteczność łamania w funkcji długości szyfrogramu \(L\) (\texttt{exp1} + \texttt{exp2}, \texttt{tries=6}; \(n=8\) dla \(L\le 500\), \(n=6\) dla \(L=1000\)).}
+\label{tab:lengths}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrlllll@{}}
+\toprule
+\(L\) & \textbf{Śr.\ unikal. liter} & \textbf{\texttt{ga\_n4} (domyśl.)} & \textbf{\texttt{ga\_n3}} & \textbf{\texttt{hill\_climb\_n4}} & \textbf{\texttt{lab1\_freq}} & \textbf{\texttt{lab1\_affine}} \\
+\midrule
+25   & 13,25 & 24,0\% (0/8) & 14,5\% (0/8) & 10,5\% (0/8) & 10,0\% (0/8) & 5,0\% (0/8) \\
+50   & 19,25 & 38,3\% (0/8) & 28,0\% (0/8) & 36,8\% (0/8) & 15,0\% (0/8) & 14,0\% (0/8) \\
+75   & 20,00 & 20,3\% (0/8) & 28,3\% (0/8) & 78,0\% (1/8) & 12,2\% (0/8) & 9,5\% (0/8) \\
+100  & 20,75 & 47,3\% (0/8) & 56,5\% (0/8) & 79,5\% (3/8) & 17,6\% (0/8) & 2,0\% (0/8) \\
+150  & 21,25 & 65,3\% (2/8) & 72,5\% (0/8) & \textbf{99,8\% (8/8)} & 24,7\% (0/8) & 5,0\% (0/8) \\
+200  & 22,00 & \textbf{98,1\% (7/8)} & 79,4\% (4/8) & \textbf{100,0\% (8/8)} & 14,4\% (0/8) & 3,2\% (0/8) \\
+300  & 22,50 & \textbf{98,7\% (6/8)} & \textbf{98,4\% (7/8)} & \textbf{100,0\% (8/8)} & 18,0\% (0/8) & 2,3\% (0/8) \\
+500  & 22,50 & 98,9\% (7/8) & \textbf{100,0\% (8/8)} & \textbf{100,0\% (8/8)} & 20,8\% (0/8) & 3,8\% (0/8) \\
+1000 & 23,00 & \textbf{100,0\% (6/6)} & \textbf{100,0\% (6/6)} & \textbf{100,0\% (6/6)} & 20,9\% (0/6) & 3,8\% (0/6) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{03_length_sweep.png}
+\caption{Wpływ długości szyfrogramu \(L=25\ldots 1000\) na skuteczność łamania (\texttt{exp1} + \texttt{exp2}). Panel~A: średnia dokładność \(\pm\) odch.\ std. Panel~B: odsetek uruchomień \(>95\%\) z 95\% przedziałem ufności Wilsona. Panel~C: średnie i skrajne pokrycie 26-literowego alfabetu.}
+\label{fig:lengths}
+\end{figure}
+
+\textbf{Ocena progów \(25 / 100 / 500\):} długość \(25\) znaków jest zbyt krótka (średnio tylko \(13{,}3/26\) liter, brak identyfikowalności) i nadaje się wyłącznie jako test dolnej granicy. Długość \(100\) znaków jest bardzo dobrze dobrana -- leży w samym centrum strefy przejściowej (\(20{,}8/26\) liter) i wyraźnie różnicuje algorytmy. Z kolei \(500\) znaków sprawdza się jako kryterium zaliczeniowe, ale ulega nasyceniu (\(99\text{--}100\%\)), przez co słabo nadaje się do strojenia hiperparametrów. W przyszłych porównaniach najbardziej informatywną trójką progów jest \textbf{\(75 / 150 / 500\)} lub \textbf{\(100 / 200 / 500\)}. Praktyczny próg \(>95\%\) osiągany jest przy ok.\ \textbf{\(150\) znakach} dla \texttt{hill\_climb\_n4}, ok.\ \textbf{\(200\) znakach} dla \texttt{ga\_n4} oraz ok.\ \textbf{\(300\) znakach} dla \texttt{ga\_n3}.
+
+\subsection{Test kontrolny: szyfr afiniczny vs.\ monoalfabetyczny (\texttt{lab1})}
+
+Aby upewnić się, że niska skuteczność narzędzia z laboratorium~1 na szyfrogramach monoalfabetycznych nie wynika z błędu w obudowie testowej, wykonano eksperyment kontrolny \texttt{exp5\_affine\_sanity.csv} na szyfrogramach zaszyfrowanych szyfrem afinicznym (tabela~\ref{tab:affine} i rys.~\ref{fig:affine}).
+
+\begin{table}[htbp]
+\centering
+\caption{Porównanie metod na szyfrogramach afinicznych (\texttt{exp5}) i ogólnych monoalfabetycznych (\texttt{exp1}), 8 sparowanych przebiegów.}
+\label{tab:affine}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrllll@{}}
+\toprule
+\textbf{Rodzaj szyfru} & \(L\) & \textbf{\texttt{lab1\_affine\_bf}} & \textbf{\texttt{lab1\_freq\_rank}} & \textbf{\texttt{hill\_climb\_n4}} & \textbf{\texttt{ga\_n4} (domyśl.)} \\
+\midrule
+Afiniczny (312 kluczy) & 25  & \textbf{100,0\% (8/8)} w 0,007\,s & 16,0\% (0/8) & 20,5\% (0/8) & 19,5\% (0/8) \\
+Afiniczny (312 kluczy) & 100 & \textbf{100,0\% (8/8)} w 0,013\,s & 16,3\% (0/8) & 86,1\% (2/8) & 61,1\% (1/8) \\
+Afiniczny (312 kluczy) & 500 & \textbf{100,0\% (8/8)} w 0,052\,s & 21,2\% (0/8) & 99,98\% (8/8) & 99,98\% (8/8) \\
+\midrule
+Monoalfabetyczny (\(26!\)) & 25  & 5,0\% (0/8)  & 10,0\% (0/8) & 10,5\% (0/8) & 24,0\% (0/8) \\
+Monoalfabetyczny (\(26!\)) & 100 & 2,0\% (0/8)  & 17,6\% (0/8) & 79,5\% (3/8) & 47,3\% (0/8) \\
+Monoalfabetyczny (\(26!\)) & 500 & 3,8\% (0/8)  & 20,8\% (0/8) & \textbf{100,0\% (8/8)} & 98,9\% (7/8) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\textwidth]{06_affine_vs_monoalphabetic.png}
+\caption{Weryfikacja narzędzi bazowych \texttt{lab1} (\texttt{exp5} vs.\ \texttt{exp1}). Panel~A: szyfrogramy afiniczne (model zagrożenia \texttt{lab1}). Panel~B: ogólne szyfrogramy monoalfabetyczne (model zagrożenia projektu).}
+\label{fig:affine}
+\end{figure}
+
+W swoim własnym modelu zagrożenia \texttt{lab1\_affine\_bf} osiąga bezbłędne \(100{,}0\%\) nawet dla \(25\)-znakowych tekstów w czasie poniżej \(0{,}01\,\text{s}\). Na dowolnej permutacji monoalfabetycznej załamuje się jednak do poziomu losowego zgadywania (\(2\text{--}5\%\)), co potwierdza konieczność stosowania przeszukiwania ewolucyjnego lub lokalnego.
+
+\subsection{Strategie krzyżowania: OX vs.\ PMX vs.\ sama mutacja}
+
+Aby uniknąć nasycenia wyników przy \(6\) restartach i realnie zmierzyć skuteczność pojedynczej próby, eksperyment \texttt{exp3\_crossover.csv} wykonano przy \textbf{\texttt{tries = 1}} na \(24\) sparowanych przebiegach (tabela~\ref{tab:crossover}, rys.~\ref{fig:crossover}).
+
+\begin{table}[htbp]
+\centering
+\caption{Porównanie operatorów krzyżowania w pojedynczej próbie (\texttt{exp3\_crossover.csv}, \texttt{tries=1}, \texttt{pop=300}, \texttt{gen=150}, 24 sparowane przebiegi).}
+\label{tab:crossover}
+\small
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+\textbf{Scenariusz} & \textbf{Operator} & \textbf{Śr.\ dokł.} & \textbf{Mediana} & \textbf{Std} & \textbf{Sukces \(>95\%\)} & \textbf{Śr.\ czas} \\
+\midrule
+\(n=4,\ L=500\) & OX (\texttt{cx=0,2})       & \textbf{87,8\%} & 99,7\% & 23,1\% & 16/24 (66,7\%) & 8,80\,s \\
+\(n=4,\ L=500\) & PMX (\texttt{cx=0,2})      & 78,3\% & \textbf{100,0\%} & 38,6\% & \textbf{18/24 (75,0\%)} & 8,04\,s \\
+\(n=4,\ L=500\) & Sama mutacja (\texttt{cx=0,0}) & 73,3\% & 94,7\% & 36,6\% & 12/24 (50,0\%) & 8,03\,s \\
+\midrule
+\(n=3,\ L=500\) & OX (\texttt{cx=0,2})       & \textbf{87,1\%} & 99,0\% & 25,5\% & \textbf{17/24 (70,8\%)} & 7,70\,s \\
+\(n=3,\ L=500\) & PMX (\texttt{cx=0,2})      & 80,6\% & \textbf{100,0\%} & 34,6\% & \textbf{17/24 (70,8\%)} & 6,83\,s \\
+\(n=3,\ L=500\) & Sama mutacja (\texttt{cx=0,0}) & 78,3\% & 90,6\% & 29,4\% & 9/24 (37,5\%) & 6,99\,s \\
+\midrule
+\(n=4,\ L=100\) & OX (\texttt{cx=0,2})       & 24,9\% & 14,0\% & 26,4\% & 1/24 (4,2\%) & 2,74\,s \\
+\(n=4,\ L=100\) & PMX (\texttt{cx=0,2})      & \textbf{31,6\%} & \textbf{22,5\%} & 29,8\% & 1/24 (4,2\%) & 2,72\,s \\
+\(n=4,\ L=100\) & Sama mutacja (\texttt{cx=0,0}) & 30,4\% & 20,5\% & 31,1\% & \textbf{2/24 (8,3\%)} & 2,40\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{04_crossover_comparison.png}
+\caption{Porównanie OX, PMX i samej mutacji (\texttt{exp3}, \texttt{tries=1}, 24 przebiegi). Panel~A: odsetek rozwiązanych pojedynczych prób (\(>95\%\)). Panel~B: rozkład dokładności dla \(n=4, L=500\) (wyraźna bimodalność PMX). Panel~C: średnia krzywa zbieżności w kolejnych generacjach.}
+\label{fig:crossover}
+\end{figure}
+
+Sparowane bilanse wygranych / remisów / przegranych OX względem PMX wyniosły: \(6/9/9\) (\(n=4, L=500\)), \(7/8/9\) (\(n=3, L=500\)) oraz \(7/1/16\) (\(n=4, L=100\)). Wyniki pokazują dwa istotne fakty: po pierwsze, \textbf{krzyżowanie realnie pomaga} przy \(L=500\), podnosząc skuteczność pojedynczej próby z \(50\%\) do \(67\text{--}75\%\) (\(n=4\)) oraz z \(38\%\) do \(71\%\) (\(n=3\)). Po drugie, wybór między PMX a OX jest kompromisem \textbf{szybkość/bimodalność}: PMX zachowujący absolutne pozycje szybciej startuje i częściej kończy na idealnym \(100\%\) (\(18/24\)), lecz gdy utknie, spada dramatycznie (do \(1\text{--}32\%\)). OX wspina się płynniej, ma niższą wariancję i w generacji 150 wciąż wyraźnie rośnie (rys.~\ref{fig:crossover}, panel~C).
+
+\subsection{Przeszukiwanie hiperparametrów \texorpdfstring{\((L = 500, n = 4)\)}{(L = 500, n = 4)}}
+
+W eksperymencie \texttt{exp4\_hparams.csv} zbadano cztery osie strojenia (rys.~\ref{fig:hparams}). Serie 6a--6c uruchomiono z \texttt{tries=1} (\(20\) sparowanych przebiegów na ustawienie), szacując teoretyczne prawdopodobieństwo sukcesu dla 6 niezależnych prób wzorem \(p_6 = 1 - (1 - p)^6\).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{05_hyperparameter_sweeps.png}
+\caption{Przeszukiwanie hiperparametrów przy \(L=500, n=4\) (\texttt{exp4}). Panel~A: proporcja \texttt{cxpb/mutpb} dla OX i PMX. Panel~B: siła mutacji \texttt{indpb}. Panel~C: rozmiar turnieju \texttt{tournament\_size}. Panel~D: alokacja stałego budżetu \(\approx 270\,000\) ewaluacji między populację, generacje i restarty.}
+\label{fig:hparams}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Wpływ proporcji krzyżowania i mutacji (\texttt{cxpb}, \texttt{mutpb = 1 - cxpb}; \texttt{tries=1}, 20 przebiegów) oraz siły mutacji \texttt{indpb} (\texttt{exp4a}--\texttt{exp4b}).}
+\label{tab:exp4ab}
+\scriptsize
+\begin{subtable}[t]{0.58\textwidth}
+\centering
+\caption{Balans \texttt{cxpb / mutpb} (OX i PMX)}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+\textbf{Op.} & \textbf{\texttt{cxpb/mutpb}} & \textbf{Śr.} & \textbf{Med.} & \textbf{Sukces} & \(\mathbf{p_6}\) \\
+\midrule
+OX  & 0,0 / 1,0 & 77,5\% & 95,6\% & 11/20 (55\%) & 99,2\% \\
+OX  & \textbf{0,2 / 0,8} & \textbf{85,8\%} & \textbf{99,7\%} & \textbf{12/20 (60\%)} & \textbf{99,6\%} \\
+OX  & 0,4 / 0,6 & 64,2\% & 87,2\% & 8/20 (40\%)  & 95,3\% \\
+OX  & 0,6 / 0,4 & 69,6\% & 80,8\% & 7/20 (35\%)  & 92,5\% \\
+OX  & 0,8 / 0,2 & 43,6\% & 37,6\% & 3/20 (15\%)  & 62,3\% \\
+OX  & 1,0 / 0,0 & 15,6\% & 13,1\% & 0/20 (0\%)   & 0,0\% \\
+\midrule
+PMX & 0,0 / 1,0 & 77,5\% & 95,6\% & 11/20 (55\%) & 99,2\% \\
+PMX & \textbf{0,2 / 0,8} & \textbf{78,6\%} & \textbf{100,0\%} & \textbf{15/20 (75\%)} & \textbf{100,0\%} \\
+PMX & 0,4 / 0,6 & 73,3\% & 100,0\% & 12/20 (60\%) & 99,6\% \\
+PMX & 0,6 / 0,4 & 65,9\% & 84,9\% & 10/20 (50\%) & 98,4\% \\
+PMX & 0,8 / 0,2 & 66,9\% & 90,5\% & 8/20 (40\%)  & 95,3\% \\
+PMX & 1,0 / 0,0 & 47,7\% & 53,0\% & 0/20 (0\%)   & 0,0\% \\
+\bottomrule
+\end{tabular}
+\end{subtable}
+\hfill
+\begin{subtable}[t]{0.40\textwidth}
+\centering
+\caption{Siła mutacji \texttt{indpb} (OX)}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{\texttt{indpb}} & \textbf{Śr.} & \textbf{Med.} & \textbf{Sukces} & \(\mathbf{p_6}\) \\
+\midrule
+\(0{,}5/26\) & 68,2\% & 91,6\% & 10/20 (50\%) & 98,4\% \\
+\textbf{\(1/26\)} & \textbf{85,8\%} & \textbf{99,7\%} & \textbf{12/20 (60\%)} & \textbf{99,6\%} \\
+\(2/26\) & 69,6\% & 87,5\% & 6/20 (30\%) & 88,2\% \\
+\(4/26\) & 50,7\% & 59,0\% & 0/20 (0\%)  & 0,0\% \\
+\(8/26\) & 30,8\% & 25,2\% & 0/20 (0\%)  & 0,0\% \\
+\bottomrule
+\end{tabular}
+\end{subtable}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Wpływ rozmiaru turnieju (\texttt{tries=1}, 20 przebiegów) oraz alokacji stałego budżetu \(\approx 270\,\text{tys.}\) ewaluacji (8 przebiegów) dla \(L=500, n=4\) (\texttt{exp4c}--\texttt{exp4d}).}
+\label{tab:exp4cd}
+\scriptsize
+\begin{subtable}[t]{0.44\textwidth}
+\centering
+\caption{Rozmiar turnieju (\texttt{tournament\_size})}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\(t\) & \textbf{Śr.} & \textbf{Med.} & \textbf{Sukces} & \(\mathbf{p_6}\) \\
+\midrule
+2  & 54,7\% & 73,5\% & 0/20 (0\%)   & 0,0\% \\
+3* & 85,8\% & 99,7\% & 12/20 (60\%) & 99,6\% \\
+5  & 77,7\% & 100,0\% & 14/20 (70\%) & 99,9\% \\
+7  & 86,6\% & 100,0\% & 17/20 (85\%) & 100,0\% \\
+\textbf{10} & \textbf{93,4\%} & \textbf{100,0\%} & \textbf{18/20 (90\%)} & \textbf{100,0\%} \\
+\bottomrule
+\end{tabular}
+\end{subtable}
+\hfill
+\begin{subtable}[t]{0.54\textwidth}
+\centering
+\caption{Stały budżet \texttt{pop \(\times\) gen \(\times\) tries}}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Konfiguracja} & \textbf{Ewal.} & \textbf{Śr.} & \textbf{\(>95\%\)} & \textbf{Śr./pr.} & \textbf{Czas} \\
+\midrule
+\(100\times 450\times 6\) & 270\,600 & \textbf{100,0\%} & \textbf{8/8} & 66,7\% & 48,3\,s \\
+\(150\times 300\times 6\) & 270\,900 & \textbf{100,0\%} & \textbf{8/8} & 72,9\% & 50,2\,s \\
+\(300\times 150\times 6\)* & 271\,800 & 98,9\% & 7/8 & 50,0\% & 57,3\,s \\
+\(600\times 75\times 6\)  & 273\,600 & 86,2\% & 1/8 & 2,1\%  & 48,3\,s \\
+\textbf{\(300\times 900\times 1\)} & 270\,300 & \textbf{100,0\%} & \textbf{8/8} & \textbf{100,0\%} & 56,4\,s \\
+\textbf{\(300\times 300\times 3\)} & 270\,900 & \textbf{100,0\%} & \textbf{8/8} & \textbf{87,5\%} & 47,2\,s \\
+\(300\times 75\times 12\) & 273\,600 & 86,2\% & 0/8 & 1,0\%  & 56,2\,s \\
+\(300\times 50\times 18\) & 275\,400 & 72,7\% & 0/8 & 0,0\%  & 41,9\,s \\
+\bottomrule
+\end{tabular}
+\end{subtable}
+\par\vspace{0.2em}\raggedright\footnotesize * oznacza konfigurację domyślną.
+\end{table}
+
+Zarówno domyślny balans \texttt{cxpb=0,2 / mutpb=0,8}, jak i prawdopodobieństwo mutacji \texttt{indpb=1/26} okazały się \textbf{ostrymi optimami}: całkowite wyłączenie mutacji (\texttt{cxpb=1,0}) lub zwiększenie \texttt{indpb} do \(\ge 4/26\) powoduje spadek skuteczności do \(0/20\) rozwiązanych prób.
+
+Co szczególnie cenne, wyniki empiryczne \textbf{obaliły dwie wstępne hipotezy zapisane w \texttt{DESCRIPTION.md}}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Rozmiar turnieju nie powoduje tu przedwczesnej zbieżności przy \(t=5\text{--}10\):} ponieważ w schemacie \texttt{eaMuPlusLambda} + \texttt{varOr} rodzice dobierani są jednostajnie losowo, presja selekcyjna działa wyłącznie na etapie wyboru ocalałych. Domyślne \(t=3\) było po prostu zbyt słabe -- skuteczność pojedynczej próby rosła monotonicznie od \(0\%\) (\(t=2\)) aż do \textbf{\(90\%\) (\(t=10\))}.
+  \item \textbf{150 generacji to za mało dla pełnej zbieżności przy \(t=3\):} wbrew pierwotnemu założeniu, że błąd wynika wyłącznie z grzęźnięcia w optimach lokalnych, przesunięcie tego samego budżetu na dłuższe przebiegi (\(300\times 300\times 3\), \(300\times 900\times 1\), \(150\times 300\times 6\) oraz \(100\times 450\times 6\)) rozwiązało wszystkie \(8/8\) instancji (\(100{,}0\%\)), podczas gdy skrócenie do \(50\) lub \(75\) generacji doprowadziło do całkowitej porażki (\(0/8\) i \(1/8\)).
+\end{enumerate}
+
+\subsection[Eksperyment uzupełniający: t=8, 300x150x6]{Eksperyment uzupełniający (po głównych benchmarkach): \texttt{tournament\_size=8}, \texorpdfstring{\(300\times 150\times 6\)}{300x150x6}}
+
+\emph{Uwaga metodologiczna:} poniższe badanie wykonano \textbf{dodatkowo, po zakończeniu głównej serii benchmarkowej} (\texttt{exp1}--\texttt{exp5}), i zapisano w odrębnych plikach (\texttt{exp6\_followup\_tourn8.csv}, \texttt{exp6\_followup\_tourn8\_curves.json}, \texttt{07\_followup\_tourn8.png}) bez nadpisywania wyników głównych. Zastępuje ono wcześniejszy roboczy przebieg \texttt{t=10, 300\(\times\)300\(\times\)3} wykonany na zasilaniu bateryjnym.
+
+Motywacją był wynik serii \texttt{exp4c}: sprawdzono, czy podniesienie presji selekcyjnej do \textbf{\texttt{tournament\_size = 8}} przy zachowaniu \textbf{dokładnie domyślnego budżetu i liczby restartów} (\(300 \times 150 \times 6\), czyli \(271\,800\) ewaluacji) poprawi wyniki zarówno dla OX, jak i PMX na wszystkich sześciu długościach \(L=25\ldots 500\) (te same 8 sparowanych instancji co w \texttt{exp1}--\texttt{exp2}; łącznie 96 wierszy: 72 w początkowym przebiegu \(179{,}9\,\text{s}\) oraz 24 uzupełniające wiersze PMX dla \(L=25, 200, 300\) wykonane w \(51{,}6\,\text{s}\) na zasilaniu sieciowym). Wyniki zestawiono w tabelach~\ref{tab:exp6_main} i~\ref{tab:exp6_extra} oraz na rysunku~\ref{fig:followup}.
+
+\begin{table}[htbp]
+\centering
+\caption{Wyniki eksperymentu uzupełniającego \texttt{exp6} (\texttt{t=8}, \(300\times 150\times 6\), \(n=4\)) na tle domyślnego GA i wspinaczki lokalnej.}
+\label{tab:exp6_main}
+\setlength{\tabcolsep}{7pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}rllllc@{}}
+\toprule
+\(L\) & \textbf{Domyślny GA (\(t=3\), OX)} & \textbf{Uzupeł.\ OX (\(t=8\))} & \textbf{Uzupeł.\ PMX (\(t=8\))} & \textbf{Hill climb (\(n=4\))} & \textbf{W/T/L (OX vs.\ dom.)} \\
+\midrule
+25  & 24,0\% (0/8, próba 0,0\%)  & 7,5\% (0/8, próba 0,0\%)   & 15,0\% (0/8, próba 0,0\%)  & 10,5\% (0/8) & 2 / 0 / 6 \\
+100 & 47,2\% (0/8, próba 0,0\%)  & 41,0\% (0/8, próba 0,0\%)  & \textbf{58,4\% (1/8, pr.\ 4,2\%)} & \textbf{79,5\% (3/8)} & 3 / 0 / 5 \\
+150 & 65,2\% (2/8, próba 8,3\%)  & \textbf{90,7\% (7/8, pr.\ 18,8\%)} & 69,6\% (4/8, pr.\ 12,5\%) & \textbf{99,8\% (8/8)} & \textbf{6 / 0 / 2} \\
+200 & \textbf{98,1\% (7/8, pr.\ 22,9\%)} & 93,5\% (5/8, pr.\ 16,7\%) & 91,2\% (7/8, pr.\ 22,9\%) & \textbf{100,0\% (8/8)} & 1 / 5 / 2 \\
+300 & 98,7\% (6/8, próba 20,8\%) & \textbf{100,0\% (8/8, pr.\ 45,8\%)} & 90,1\% (7/8, pr.\ 41,7\%) & \textbf{100,0\% (8/8)} & \textbf{2 / 6 / 0} \\
+500 & 98,9\% (7/8, próba 50,0\%) & \textbf{100,0\% (8/8, pr.\ 70,8\%)} & \textbf{100,0\% (8/8, pr.\ 64,6\%)} & \textbf{100,0\% (8/8)} & \textbf{1 / 7 / 0} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Dodatkowe statystyki eksperymentu uzupełniającego (\texttt{exp6\_followup\_tourn8.csv}).}
+\label{tab:exp6_extra}
+\scriptsize
+\begin{tabular}{@{}rlrrrrr@{}}
+\toprule
+\(L\) & \textbf{Konfiguracja} & \textbf{Mediana} & \textbf{Std} & \textbf{Śr.\ \texttt{fitness\_gap}} & \textbf{\texttt{gap>0}} & \textbf{Śr.\ czas} \\
+\midrule
+25  & \texttt{t=8, OX, 300\(\times\)150\(\times\)6}  & 6,0\%   & 7,5\%  & \(+7{,}45\)   & 6/8 & 12,9\,s \\
+25  & \texttt{t=8, PMX, 300\(\times\)150\(\times\)6} & 14,0\%  & 11,3\% & \(+6{,}91\)   & 6/8 & 10,6\,s \\
+100 & \texttt{t=8, OX, 300\(\times\)150\(\times\)6}  & 38,0\%  & 26,2\% & \(-34{,}72\)  & 1/8 & 20,6\,s \\
+100 & \texttt{t=8, PMX, 300\(\times\)150\(\times\)6} & 53,0\%  & 29,3\% & \(-23{,}29\)  & 1/8 & 19,0\,s \\
+150 & \texttt{t=8, OX, 300\(\times\)150\(\times\)6}  & 100,0\% & 23,8\% & \(-14{,}82\)  & 1/8 & 23,0\,s \\
+150 & \texttt{t=8, PMX, 300\(\times\)150\(\times\)6} & 95,0\%  & 40,0\% & \(-40{,}02\)  & 0/8 & 21,7\,s \\
+200 & \texttt{t=8, OX, 300\(\times\)150\(\times\)6}  & 100,0\% & 9,5\%  & \(-18{,}55\)  & 0/8 & 26,8\,s \\
+200 & \texttt{t=8, PMX, 300\(\times\)150\(\times\)6} & 100,0\% & 24,9\% & \(-15{,}97\)  & 0/8 & 23,0\,s \\
+300 & \texttt{t=8, OX, 300\(\times\)150\(\times\)6}  & 100,0\% & 0,0\%  & \(0{,}00\)    & 0/8 & 34,3\,s \\
+300 & \texttt{t=8, PMX, 300\(\times\)150\(\times\)6} & 100,0\% & 28,1\% & \(-31{,}47\)  & 0/8 & 25,1\,s \\
+500 & \texttt{t=8, OX, 300\(\times\)150\(\times\)6}  & 100,0\% & 0,0\%  & \(0{,}00\)    & 0/8 & 48,4\,s \\
+500 & \texttt{t=8, PMX, 300\(\times\)150\(\times\)6} & 100,0\% & 0,0\%  & \(0{,}00\)    & 0/8 & 48,5\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\textwidth]{07_followup_tourn8.png}
+\caption{Eksperyment uzupełniający (\texttt{exp6}, po głównych benchmarkach): \texttt{tournament\_size=8} przy budżecie \(300\times 150\times 6\) (OX i PMX) vs.\ domyślny GA (\(t=3\)) oraz wspinaczka lokalna (\(n=4\)). Panel~A: średnia dokładność w funkcji długości (skala log.). Panel~B: odsetek rozwiązanych przebiegów (\(>95\%\)). Panel~C: średnia zbieżność w pojedynczej próbie dla \(L=500\).}
+\label{fig:followup}
+\end{figure}
+
+Kluczowe wnioski z badania uzupełniającego:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Wyraźne ulepszenie bez dodatkowego kosztu obliczeniowego:} zachowanie 6 restartów przy podniesieniu \(t\) z \(3\) do \(8\) dało identyczny czas wykonania przy \(L=500\) (\(48{,}4\,\text{s}\) vs.\ \(49{,}2\,\text{s}\)), a jednocześnie przyniosło skok przy \(L=150\) z \(65{,}2\%\) (\(2/8\)) do \textbf{\(90{,}7\%\) (\(7/8\), mediana \(100{,}0\%\); \(+25{,}5\) p.p., bilans sparowany \(6/0/2\))}, pełne \textbf{\(100{,}0\%\) (\(8/8\))} dla OX przy \(L=300\) (ponad dwukrotny wzrost skuteczności pojedynczej próby: \(20{,}8\% \to 45{,}8\%\)) oraz \textbf{\(100{,}0\%\) (\(8/8\))} dla obu operatorów przy \(L=500\) (\(70{,}8\%\) OX i \(64{,}6\%\) PMX na próbę wobec \(50{,}0\%\) domyślnie).
+  \item \textbf{Zachowanie 6 restartów chroniło strefę przejściową:} przy \(L=100\) wariant \textbf{PMX (\(58{,}4\%\), \(1/8\))} okazał się lepszy od OX (\(41{,}0\%\), \(0/8\)), a w zakresie \(L=150\text{--}300\) praktyczny próg \(>95\%\) dla GA przesunął się w stronę \(150\text{--}200\) znaków.
+  \item \textbf{Nawracająca bimodalność PMX:} zarówno przy \(L=200\), jak i \(L=300\), dokładnie \textbf{\(7/8\) przebiegów PMX osiągnęło \(100{,}0\%\)}, natomiast pojedyncza instancja \textbf{\texttt{run\_id=5}} ugrzęzła głęboko na poziomie \(29{,}5\%\) (\(\texttt{gap}=-127{,}75\) dla \(L=200\)) oraz \(20{,}7\%\) (\(\texttt{gap}=-251{,}79\) dla \(L=300\)), zaniżając średnie do \(91{,}2\%\) i \(90{,}1\%\) pomimo mediany równej \(100{,}0\%\).
+\end{enumerate}
+
+% ============================================================================
+% 6. WNIOSKI
+% ============================================================================
+\section{Wnioski i ograniczenia}
+
+\subsection{Podsumowanie wyników}
+
+Zaimplementowany algorytm genetyczny w pełni \textbf{spełnia i przekracza} kryterium projektowe (\(>95\%\) dokładności na 500-znakowych szyfrogramach monoalfabetycznych na nieznanych wcześniej autorach). W konfiguracji domyślnej (\(n=4\), \(t=3\), OX, \(300\times 150\times 6\)) osiągnął średnio \(98{,}9\%\) (\(7/8\) rozwiązanych, mediana \(100{,}0\%\)), z trójgramami (\(n=3\)) uzyskał \textbf{\(100{,}0\%\) (\(8/8\))} przy ok.\ \(25\%\) krótszym czasie, a po podniesieniu rozmiaru turnieju do \textbf{\(t=8\)} osiągnął \textbf{\(100{,}0\%\) (\(8/8\))} dla obu operatorów (OX i PMX) oraz znacznie wyższą skuteczność przy \(L=150\) i \(L=300\). Narzędzia z laboratorium~1 pozostają skuteczne wyłącznie w swoim liniowym modelu (szyfr afiniczny: \(100\%\) nawet dla \(25\) znaków), lecz na pełnej przestrzeni \(26!\) osiągają zaledwie \(2\text{--}21\%\).
+
+\textbf{Rekomendowana konfiguracja GA:} \texttt{tournament\_size=8}, \texttt{cxpb=0,2}, \texttt{mutpb=0,8}, \texttt{indpb=1/26}, budżet \(300\times 150\times 6\), \(n=4\) (lub \(n=3\) dla szybszego działania przy \(L\ge 500\)). Przy \(L\ge 150\) bezpieczniejszym wyborem jest OX (niższa wariancja), natomiast przy krótkich tekstach (\(L=100\)) przewagę wykazuje PMX.
+
+\textbf{Rzetelny wniosek naukowy dotyczący grupy kontrolnej:} przy dokładnie tym samym budżecie ewaluacji (\(271\,800\)) wielostartowy algorytm wspinaczkowy (\emph{pairwise-swap hill climbing}) nadal przewyższał czysty GA w zakresie \(L=100\text{--}200\) (\(79{,}5\%\) vs.\ \(41\text{--}58\%\) dla \(L=100\); \(99{,}8\%\) vs.\ \(90{,}7\%\) dla \(L=150\)). Czysty GA jest więc skuteczną, ale nie najbardziej efektywną obliczeniowo samodzielną metodą dla szyfrów monoalfabetycznych.
+
+\subsection{Ograniczenia}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Kryptoanalityczne:} atak ograniczono do szyfru monoalfabetycznego bez spacji i interpunkcji (szyfry polialfabetyczne, homofoniczne i transpozycyjne pozostają poza zakresem). Z uwagi na usunięcie granic słów oraz znaków przestankowych algorytm nie wykorzystuje wskazówek strukturalnych, którymi posługuje się kryptoanalityk-człowiek, co podnosi próg minimalnej długości tekstu. Dla krótkich szyfrogramów (\(L\le 50\)) sama statystyka n-gramów jest ponadto informacyjnie niedookreślona -- model potrafi przypisywać fałszywym kluczom wyższy wynik niż oryginalnemu tekstowi jawnemu (\(\texttt{gap} > 0\)).
+  \item \textbf{Model języka:} zwijanie polskich znaków diakrytycznych łączy odrębne głoski (\texttt{ó}/\texttt{u}, \texttt{ż}/\texttt{ź}/\texttt{z}, \texttt{ą}/\texttt{a} itd.), co nieznacznie spłaszcza statystyki języka. Zastosowana stała podłoga \(\log_{10}(0{,}01/T)\) bez wygładzania i mechanizmu \emph{back-off} karze rzadkie, lecz poprawne sekwencje tak samo surowo jak całkowicie losowy szum, co jest głównym źródłem optimów lokalnych. Pojedynczy globalny model zbudowany na prozie XIX- i początku XX-wiecznej może też gorzej dopasowywać się do tekstów o odmiennym rejestrze, słownictwie specjalistycznym lub innym języku.
+  \item \textbf{Eksperymentalne:} próba \(n=8\) przebiegów na długość skutkuje szerokimi przedziałami ufności Wilsona w strefie przejściowej (\(L=100\text{--}200\)), przez co pojedyncze przypadki odstające (np.\ \texttt{run\_id=5}) istotnie wpływają na średnią dokładność. Domyślna implementacja \texttt{crack()} jest ponadto jednowątkowa i nie udostępnia parametrów \texttt{crossover}, \texttt{cxpb/mutpb} ani \texttt{tournament\_size} bezpośrednio w interfejsie CLI, co wymagało ich bezpośredniego przekazywania w skrypcie badawczym. Również czasy wykonania poszczególnych przebiegów zależą od sprzętu i współbieżnego obciążenia 12 procesów.
+\end{itemize}
+
+% ============================================================================
+% BIBLIOGRAFIA
+% ============================================================================
+\nocite{picek2016evolutionary,fortin2012deap,goldberg1989genetic,goldberg1985alleles,wolnelektury,gutenberg2024}
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
