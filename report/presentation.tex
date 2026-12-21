@@ -99,7 +99,7 @@
         \setlength{\tabcolsep}{3.5pt}
         \begin{tabular}{@{}lcc@{}}
           \toprule
-          \textbf{Cecha} & \textbf{Afiniczny (\texttt{lab1})} & \textbf{Monoalfabetyczny} \\
+          \textbf{Cecha} & \textbf{Afiniczny (baza)} & \textbf{Monoalfabetyczny} \\
           \midrule
           Wzór & \((ax+b)\bmod 26\) & \(\pi \in S_{26}\) \\
           Klucze & \(12\times 26 = \mathbf{312}\) & \(26! \approx \mathbf{4{,}03\times 10^{26}}\) \\
@@ -133,8 +133,8 @@
     \begin{column}{0.47\textwidth}
       \begin{exampleblock}{\small Trzy porównane algorytmy bazowe}
         \begin{enumerate}\footnotesize
-          \item \textbf{\texttt{lab1\_freq\_rank}} -- analiza częstości liter (\texttt{lab1.count\_letters}), dopasowanie rangowe.
-          \item \textbf{\texttt{lab1\_affine\_bf}} -- brute force po 312 kluczach afinicznych (poprawka \texttt{+97}).
+          \item \textbf{naiwne przypisanie} -- analiza częstości liter (\texttt{count\_letters}), dopasowanie rangowe.
+          \item \textbf{afiniczny brute-force} -- wyczerpujące przeszukanie 312 kluczy afinicznych.
           \item \textbf{\texttt{hill\_climb}} -- wielostartowy \emph{swap hill climbing}, \textbf{budżet 271\,800 ewaluacji}.
         \end{enumerate}
       \end{exampleblock}
@@ -174,14 +174,20 @@
     \begin{column}{0.50\textwidth}
       \begin{block}{\small Ocena n-gramowa (\texttt{ngram.py})}
         \footnotesize Nakładające się okna (\(L - n + 1\), np.\ \textbf{497} dla \(L=500, n=4\)):
+        \vspace{-0.5em}
         \begin{align*}
-          F(k) &= \textstyle\sum_{t=1}^{L-n+1} \ell(p'_{t:t+n}) \\[-2pt]
+          F(k) &= \textstyle\sum_{t=1}^{L-n+1} \ell(p'_{t:t+n}) \\[-3pt]
           \ell(g) &= \begin{cases}\log_{10}(C(g)/T) & C(g)>0 \\ \log_{10}(0{,}01/T) & \text{brak}\end{cases}
         \end{align*}
-        \begin{itemize}
+        \vspace{-0.55em}
+        {\centering\scriptsize
+          \(C(g)\) -- liczba wystąpień n-gramu \(g\) w korpusie uczącym;\\[3pt]
+          \(T = \sum_{g'} C(g')\) -- łączna liczba okien.\par}
+        \vspace{-0.1em}
+        \begin{itemize}\setlength{\itemsep}{0.5pt}
           \item Logarytmy zapobiegają niedomiarowi (\(\sim 10^{-1000}\)).
           \item Wynik ujemny, \textbf{wyższy = lepszy} (\texttt{weights=(1.0,)}).
-          \item \textbf{\(n=1\):} równoważne \texttt{lab1\_freq\_rank} (nierówność o ciągach jednomonotonicznych).
+          \item \textbf{\(n=1\):} równoważne naiwnemu przypisaniu (nierówność o ciągach jednomonotonicznych).
         \end{itemize}
       \end{block}
     \end{column}
@@ -288,8 +294,8 @@
           \node[box,below=0.55cm of main] (cipher) {cipher.py};
           \node[bench,below=0.55cm of ga] (bsuite) {benchmark\_suite};
           \node[box,below=0.55cm of ngram] (corpus) {corpus.py};
-          \node[ext,below=0.45cm of bsuite] (lab1) {lab1/main.py};
-          \node[bench,right=0.35cm of lab1] (plot) {plot\_benchmarks};
+          \node[ext,below=0.45cm of bsuite] (base) {metody bazowe};
+          \node[bench,right=0.35cm of base] (plot) {plot\_benchmarks};
 
           \draw[arr] (main) -- (ga);
           \draw[arr] (ga) -- (ngram);
@@ -298,7 +304,7 @@
           \draw[barr] (bsuite) -- (ga);
           \draw[barr] (bsuite) -- (cipher);
           \draw[barr] (bsuite) -- (ngram);
-          \draw[barr] (bsuite) -- (lab1);
+          \draw[barr] (bsuite) -- (base);
           \draw[barr] (bsuite.south east) -- (plot.north west);
         \end{tikzpicture}
       \end{center}
@@ -312,7 +318,6 @@
             \item \emph{Test} (2 książki, \textbf{762\,500 liter}): Żeromski, Reymont.
           \end{itemize}
         \item \textbf{29 testów jednostkowych} offline (\texttt{tests/sample\_text.py}).
-        \item Zewn.\ \texttt{lab1/main.py}: poprawione brakujące \texttt{+97} w obudowie testowej.
       \end{itemize}
     \end{column}
     \begin{column}{0.44\textwidth}
@@ -351,7 +356,7 @@
   \end{center}
   \vspace{-0.4em}
   \begin{itemize}\scriptsize
-    \item \textbf{\(n=1\)} pokrywa się z \texttt{lab1\_freq\_rank} (\(\sim\)19--21\%, 0/8). \textbf{\(n=3\): 100,0\% (8/8)}, ok.\ 25\% szybszy niż \(n=4\).
+    \item \textbf{\(n=1\)} pokrywa się z naiwnym przypisaniem (\(\sim\)19--21\%, 0/8). \textbf{\(n=3\): 100,0\% (8/8)}, ok.\ 25\% szybszy niż \(n=4\).
     \item \textbf{Bimodalność domyślnego \texttt{ga\_n4} (\(L=500\)):} średnia \textbf{98,9\% (7/8, med.\ 100\%)} = \(7\times 100\%\) + \texttt{run\_id=5} utknięty na \textbf{91,4\%} (43 błędne litery, \texttt{gap=-140,83}).
     \item \textbf{Równy budżet:} \texttt{hill\_climb} wygrywa z domyślnym GA dla każdego \(L \ge 75\) (100\% już od \(n=2\) przy \(L=500\); 79,5\% vs.\ 47,3\% przy \(L=100\)).
   \end{itemize}
@@ -416,33 +421,33 @@
 \end{frame}
 
 % ============================================================================
-% 11. EXP 5: AFINICZNY VS MONOALFABETYCZNY
+% 11. EXP 3: AFINICZNY VS MONOALFABETYCZNY
 % ============================================================================
-\begin{frame}{Exp 5: Kontrola -- szyfr afiniczny vs.\ monoalfabetyczny}
+\begin{frame}{Exp 3: Kontrola -- szyfr afiniczny vs.\ monoalfabetyczny}
   \begin{center}
-    \includegraphics[width=0.96\textwidth,height=0.57\textheight,keepaspectratio]{06_affine_vs_monoalphabetic.png}
+    \includegraphics[width=0.96\textwidth,height=0.57\textheight,keepaspectratio]{04_affine_vs_monoalphabetic.png}
   \end{center}
   \vspace{-0.2em}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.48\textwidth}
       \begin{exampleblock}{\scriptsize Szyfr afiniczny (312 kluczy)}
-        \scriptsize \texttt{lab1\_affine\_bf} osiąga \textbf{100,0\% (8/8)} nawet dla \textbf{25 znaków} w 0,007\,s -- obudowa działa idealnie.
+        \scriptsize Afiniczny BF osiąga \textbf{100,0\% (8/8)} nawet dla \textbf{25 znaków} w 0,007\,s -- obudowa działa idealnie.
       \end{exampleblock}
     \end{column}
     \begin{column}{0.48\textwidth}
       \begin{alertblock}{\scriptsize Szyfr monoalfabetyczny (\(26!\))}
-        \scriptsize \texttt{lab1\_affine\_bf} spada do \textbf{2--5\%} (poziom losowy). Konieczne jest przeszukiwanie ewolucyjne lub lokalne.
+        \scriptsize Afiniczny BF spada do \textbf{2--5\%} (poziom losowy). Konieczne jest przeszukiwanie ewolucyjne lub lokalne.
       \end{alertblock}
     \end{column}
   \end{columns}
 \end{frame}
 
 % ============================================================================
-% 12. EXP 3: OX VS PMX VS MUT-ONLY
+% 12. EXP 4: OX VS PMX VS MUT-ONLY
 % ============================================================================
-\begin{frame}{Exp 3: Krzyżowanie OX vs.\ PMX vs.\ sama mutacja (\texttt{tries=1})}
+\begin{frame}{Exp 4: Krzyżowanie OX vs.\ PMX vs.\ sama mutacja (\texttt{tries=1})}
   \begin{center}
-    \includegraphics[width=0.97\textwidth,height=0.60\textheight,keepaspectratio]{04_crossover_comparison.png}
+    \includegraphics[width=0.97\textwidth,height=0.60\textheight,keepaspectratio]{05_crossover_comparison.png}
   \end{center}
   \vspace{-0.3em}
   \begin{itemize}\scriptsize
@@ -453,11 +458,11 @@
 \end{frame}
 
 % ============================================================================
-% 13. EXP 4: STROJENIE HIPERPARAMETRÓW
+% 13. EXP 5: STROJENIE HIPERPARAMETRÓW
 % ============================================================================
-\begin{frame}{Exp 4: Strojenie hiperparametrów (\(L=500, n=4\))}
+\begin{frame}{Exp 5: Strojenie hiperparametrów (\(L=500, n=4\))}
   \begin{center}
-    \includegraphics[width=0.90\textwidth,height=0.57\textheight,keepaspectratio]{05_hyperparameter_sweeps.png}
+    \includegraphics[width=0.90\textwidth,height=0.57\textheight,keepaspectratio]{06_hyperparameter_sweeps.png}
   \end{center}
   \vspace{-0.3em}
   \begin{itemize}\scriptsize
@@ -535,9 +540,8 @@
     \begin{column}{0.48\textwidth}
       \begin{exampleblock}{\small Kierunki dalszych prac}
         \begin{enumerate}\scriptsize
-          \item Wystawienie \texttt{crossover}, \texttt{cxpb/mutpb}, \texttt{tournament\_size} w CLI i zmiana domyślnego \(t: 3 \to 8\).
           \item \textbf{Hybryda memetyczna:} globalny GA + lokalny \emph{swap hill climbing}.
-          \item Wygładzanie (Katz back-off) i testy na języku angielskim (Project Gutenberg).
+          \item Testy na języku angielskim (Project Gutenberg).
           \item Równoległość oraz \emph{delta-scoring} (przeliczanie tylko dotkniętych n-gramów).
         \end{enumerate}
       \end{exampleblock}
